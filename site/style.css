@@ -164,5 +164,21 @@ dialog{width:min(530px,calc(100% - 26px));border:none;border-radius:20px;backgro
 .seo-procedure-links{margin-top:24px;font-size:11px;line-height:1.8;color:#cfa9b7;border-top:1px solid #573141;padding-top:15px}
 .seo-procedure-links a{display:inline-block;white-space:normal;padding:2px 0;text-decoration:underline;text-underline-offset:2px}
 body.admin-mode .seo-procedure-links{display:none}
+/* A single stable initial frame. Hide the unhydrated page rather than showing
+   successive stock-content, media and authentication renders. */
+#startupScreen{display:none;position:fixed;inset:0;z-index:9999;background:#fbf9f8;color:var(--wine);place-items:center;text-align:center}
+html[data-site-booting] #startupScreen{display:grid;visibility:visible}
+html[data-site-booting],html[data-site-booting] body{overflow:hidden}
+html[data-site-booting] body>:not(#startupScreen){visibility:hidden!important}
+html[data-site-booting] *,html[data-site-booting] *::before,html[data-site-booting] *::after{animation:none!important;transition:none!important}
+.startup-brand{display:grid;justify-items:center;gap:13px;padding:25px}
+.startup-brand img{width:80px;height:80px;object-fit:contain}
+.startup-brand p{font:400 24px/1 var(--serif);letter-spacing:.12em;color:var(--ink)}
+.startup-brand span,.startup-brand a{font-size:12px;color:var(--muted)}
+.startup-brand a{text-decoration:underline;color:var(--wine)}
+/* Initial elements appear at full opacity. Carousel and on-demand transitions
+   still run when the visitor chooses a specialty, tab or procedure filter. */
+.hero-copy,.hero-inset:not(.feature-change),.index-feature:not(.feature-change),.journey-description:not(.feature-change),.detail-main:not(.page-enter){animation:none}
+.procedure-card.static-card{animation:none}
 /* Respect reduced motion and preserve keyboard focus. */
 :focus-visible{outline:2px solid #a23a63;outline-offset:4px}

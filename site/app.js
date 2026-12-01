@@ -33,14 +33,14 @@ defaultSettings.faqs=DEFAULT_FAQS;
 function mergePublishedContent(content={}){
  return {...defaultSettings,...content,edits:content.edits||{},heroImages:{},profile:{...defaultSettings.profile,...content.profile},faqs:content.faqs||DEFAULT_FAQS.map(f=>({...f}))};
 }
-let settings=mergePublishedContent(),contentState='loading',contentFailure='';
+let settings=mergePublishedContent(),contentState='loading',contentFailure='',siteReady=false;
 function applyEdits(){for(let i=0;i<procedures.length;i++){const p=BASE[i];const e=settings.edits[p.id]||{};procedures[i]={...p,title:typeof e.title==='string'&&e.title.trim()?e.title.trim():p.title,subtitle:typeof e.subtitle==='string'&&e.subtitle.trim()?e.subtitle.trim():p.subtitle,description:typeof e.description==='string'&&e.description.trim()?e.description.trim():p.description,image:placement('proc|'+p.id+'|image',e.image,p.image),hero:placement('proc|'+p.id+'|hero',e.hero,p.hero||placement('proc|'+p.id+'|image',e.image,p.image))};}}
 applyEdits();
 let activeSlide=settings.feature,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,timer=null,category='All',showAll=false,activeProcedure=null,curatedPage=0,selectedStep=0,routeView='home';
 const getProcedure=id=>procedures.find(p=>p.id===id);
 function restartAnimation(el,className){el.classList.remove(className);void el.offsetWidth;el.classList.add(className)}
 function setHeading(){const h=$('#heroTitle');h.replaceChildren();String(settings.title).split('\n').slice(0,5).forEach((line,i)=>{const child=document.createElement(i===1?'em':'span');if(i===2)child.className='wine';child.textContent=line;h.append(child)});$('#heroCopy').textContent=settings.copy}
-function startTimer(){clearTimeout(timer);if(!paused&&!document.hidden&&routeView==='home')timer=setTimeout(()=>showSlide((activeSlide+1)%features.length),settings.interval*1000)}
+function startTimer(){clearTimeout(timer);if(siteReady&&!paused&&!document.hidden&&routeView==='home')timer=setTimeout(()=>showSlide((activeSlide+1)%features.length),settings.interval*1000)}
 function renderPause(){const b=$('#pauseCarousel');b.textContent=paused?'▷':'Ⅱ';b.setAttribute('aria-label',paused?'Play slideshow':'Pause slideshow');b.title=b.getAttribute('aria-label');$('.hero-feature-tag').classList.toggle('paused',paused)}
 function showSlide(i,animate=true){
  activeSlide=i;const f=features[i];const p=getProcedure(f.id);
@@ -59,18 +59,18 @@ $('#pauseCarousel').onclick=()=>{paused=!paused;renderPause();if(!paused)restart
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else startTimer()});
 if(matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)').matches){const box=$('.hero-main'),photo=$('#heroPortrait');box.addEventListener('pointermove',e=>{const r=box.getBoundingClientRect();photo.style.setProperty('--mx',((e.clientX-r.left)/r.width-.5)*-10+'px');photo.style.setProperty('--my',((e.clientY-r.top)/r.height-.5)*-8+'px')});box.addEventListener('pointerleave',()=>{photo.style.setProperty('--mx','0px');photo.style.setProperty('--my','0px')})}
 const curatedIds=[['rhinoplasty','face-neck-lift','liposuction'],['scar-revision','burns-reconstruction','hair-transplant'],['tummy-tuck','eyelid-surgery','fat-grafting']];
-function renderCurated(){
- const group=curatedIds[curatedPage];$('#curatedTrack').innerHTML=group.map((id,i)=>{const p=getProcedure(id);return '<a class="curated-card" style="animation:cardIn .5s var(--ease) '+i*.055+'s both" href="/procedures/'+p.id+'" aria-label="Explore '+esc(p.title)+'"><img src="assets/'+p.image+'" alt="" loading="eager"><div><span class="eyebrow">'+esc(p.category)+'</span><h3>'+esc(p.title)+'</h3></div></a>'}).join('');$('#curatedIndex').textContent=String(curatedPage+1).padStart(2,'0')+' / 03';$('#curatedPrev').disabled=curatedPage===0;$('#curatedNext').disabled=curatedPage===curatedIds.length-1;
+function renderCurated(animate=true){
+ const group=curatedIds[curatedPage];$('#curatedTrack').innerHTML=group.map((id,i)=>{const p=getProcedure(id);return '<a class="curated-card" style="'+(animate?'animation:cardIn .5s var(--ease) '+i*.055+'s both':'')+'" href="/procedures/'+p.id+'" aria-label="Explore '+esc(p.title)+'"><img src="assets/'+p.image+'" alt="" loading="eager"><div><span class="eyebrow">'+esc(p.category)+'</span><h3>'+esc(p.title)+'</h3></div></a>'}).join('');$('#curatedIndex').textContent=String(curatedPage+1).padStart(2,'0')+' / 03';$('#curatedPrev').disabled=curatedPage===0;$('#curatedNext').disabled=curatedPage===curatedIds.length-1;
 }
 $('#curatedPrev').onclick=()=>{if(curatedPage>0){curatedPage--;renderCurated()}};$('#curatedNext').onclick=()=>{if(curatedPage<curatedIds.length-1){curatedPage++;renderCurated()}};
 function selectCategory(c){category=c;showAll=false;$$('[data-category]').forEach(b=>{const yes=b.dataset.category===c;b.classList.toggle('selected',yes);b.setAttribute('aria-pressed',String(yes))});renderGrid()}
-function renderGrid(){
+function renderGrid(animate=true){
  const query=$('#procedureSearch').value.trim().toLowerCase();
  const all=procedures.filter(p=>(category==='All'||p.category===category)&&(!query||[p.title,p.category,p.subtitle,p.description].some(v=>v.toLowerCase().includes(query))));
  const visible=category==='All'&&!showAll&&!query?all.slice(0,6):all;
  $('#resultCount').textContent=visible.length===all.length?all.length+' procedure'+(all.length!==1?'s':''):'Showing '+visible.length+' of '+all.length+' procedures';
  const grid=$('#procedureGrid');
- grid.innerHTML=visible.length?visible.map((p,i)=>'<a class="procedure-card" style="animation-delay:'+Math.min(i,6)*.045+'s" href="/procedures/'+p.id+'" aria-label="Explore '+esc(p.title)+'"><div class="card-image"><img src="assets/'+p.image+'" alt="" loading="lazy"><span class="image-chip">'+esc(p.category)+'</span></div><div class="card-copy"><h3>'+esc(p.title)+'</h3><p>'+esc(p.subtitle)+'</p><span class="text-link">View procedure</span></div></a>').join(''):'<div class="empty-results"><h3>No matching procedures</h3><p>Try a different search or clear the filters.</p><button class="button outline" id="clearSearch">Clear search</button></div>';
+ grid.innerHTML=visible.length?visible.map((p,i)=>'<a class="procedure-card'+(animate?'':' static-card')+'" style="animation-delay:'+Math.min(i,6)*.045+'s" href="/procedures/'+p.id+'" aria-label="Explore '+esc(p.title)+'"><div class="card-image"><img src="assets/'+p.image+'" alt="" loading="lazy"><span class="image-chip">'+esc(p.category)+'</span></div><div class="card-copy"><h3>'+esc(p.title)+'</h3><p>'+esc(p.subtitle)+'</p><span class="text-link">View procedure</span></div></a>').join(''):'<div class="empty-results"><h3>No matching procedures</h3><p>Try a different search or clear the filters.</p><button class="button outline" id="clearSearch">Clear search</button></div>';
  $('#catalogueBtn').hidden=!!query||(category==='All'&&all.length<=6);$('#catalogueBtn').textContent=category==='All'?(showAll?'Show featured procedures':'View all procedures'):'View all procedures';
  if($('#clearSearch'))$('#clearSearch').onclick=()=>{$('#procedureSearch').value='';selectCategory('All')};
 }
@@ -98,22 +98,22 @@ function detailContent(p,index){
  return '<p class="eyebrow">'+esc(p.category.toUpperCase())+' / '+esc(tabNames[index].toUpperCase())+'</p><h2>'+esc(tabTitles[index])+'</h2><p>'+esc(copy[index])+'</p>'+faq+'<img src="assets/'+(index===1?placement('journey|0',null,'clinical-consultation.webp'):index===3?placement('journey|2',null,'clinical-follow-up.webp'):p.image)+'" alt="Illustrative procedure and clinical imagery">';
 }
 function selectDetailTab(index){$$('.detail-tabs button').forEach((b,i)=>{b.classList.toggle('selected',index===i);b.setAttribute('aria-selected',String(index===i));b.tabIndex=index===i?0:-1});const main=$('#detailMain');main.innerHTML=detailContent(activeProcedure,index);restartAnimation(main,'page-enter')}
-function renderDetail(p){
+function renderDetail(p,animate=true){
  activeProcedure=p;
  const related=procedures.filter(r=>r.category===p.category&&r.id!==p.id).slice(0,3);
- $('#detailView').innerHTML='<section class="detail-hero page-enter"><div class="copy"><div class="breadcrumb"><a href="#procedures">Procedures</a> / '+esc(p.category)+' / '+esc(p.title)+'</div><span class="eyebrow">INDIVIDUALISED SURGICAL CARE</span><h1>'+esc(p.title)+'</h1><h2>'+esc(p.subtitle)+'</h2><p class="body-copy">'+esc(p.description)+'</p><button class="button primary" data-book>Discuss your options</button><p class="source" style="margin:16px 0 0">Consultation with Dr. Samik Sharma · Mohali</p></div><img src="assets/'+(p.hero||p.image)+'" alt="Illustrative '+esc(p.title)+' imagery"></section><div class="detail-tabs" role="tablist" aria-label="Procedure information">'+tabNames.map((n,i)=>'<button role="tab" data-tab="'+i+'" aria-selected="'+(i===0)+'" tabindex="'+(i===0?0:-1)+'" class="'+(i===0?'selected':'')+'">'+n+'</button>').join('')+'</div><section class="detail-body"><div class="content-width detail-layout"><div class="detail-main" id="detailMain" role="tabpanel">'+detailContent(p,0)+'</div><aside class="consult-box"><h3>Your consultation.</h3><p>Goals and expectations</p><p>Anatomy and suitability</p><p>Risks and recovery</p><p>Individual treatment plan</p><button class="button primary" data-book>Request a consultation</button></aside></div></section>'+(related.length?'<section class="related"><div class="content-width"><h2>Explore related procedures.</h2><div class="related-grid">'+related.map(q=>'<a href="/procedures/'+q.id+'"><img src="assets/'+q.image+'" alt=""><span>'+esc(q.title)+'</span></a>').join('')+'</div></div></section>':'')+'<section class="contact"><div class="content-width contact-layout"><div><p class="eyebrow">YOUR SURGICAL JOURNEY</p><h2>Care starts with<br><em>a conversation.</em></h2></div><div><p>Consultation with Dr. Samik Sharma.</p><button class="button light" data-book>Book consultation</button></div></div></section>';
+ $('#detailView').innerHTML='<section class="detail-hero'+(animate?' page-enter':'')+'"><div class="copy"><div class="breadcrumb"><a href="#procedures">Procedures</a> / '+esc(p.category)+' / '+esc(p.title)+'</div><span class="eyebrow">INDIVIDUALISED SURGICAL CARE</span><h1>'+esc(p.title)+'</h1><h2>'+esc(p.subtitle)+'</h2><p class="body-copy">'+esc(p.description)+'</p><button class="button primary" data-book>Discuss your options</button><p class="source" style="margin:16px 0 0">Consultation with Dr. Samik Sharma · Mohali</p></div><img src="assets/'+(p.hero||p.image)+'" alt="Illustrative '+esc(p.title)+' imagery"></section><div class="detail-tabs" role="tablist" aria-label="Procedure information">'+tabNames.map((n,i)=>'<button role="tab" data-tab="'+i+'" aria-selected="'+(i===0)+'" tabindex="'+(i===0?0:-1)+'" class="'+(i===0?'selected':'')+'">'+n+'</button>').join('')+'</div><section class="detail-body"><div class="content-width detail-layout"><div class="detail-main" id="detailMain" role="tabpanel">'+detailContent(p,0)+'</div><aside class="consult-box"><h3>Your consultation.</h3><p>Goals and expectations</p><p>Anatomy and suitability</p><p>Risks and recovery</p><p>Individual treatment plan</p><button class="button primary" data-book>Request a consultation</button></aside></div></section>'+(related.length?'<section class="related"><div class="content-width"><h2>Explore related procedures.</h2><div class="related-grid">'+related.map(q=>'<a href="/procedures/'+q.id+'"><img src="assets/'+q.image+'" alt=""><span>'+esc(q.title)+'</span></a>').join('')+'</div></div></section>':'')+'<section class="contact"><div class="content-width contact-layout"><div><p class="eyebrow">YOUR SURGICAL JOURNEY</p><h2>Care starts with<br><em>a conversation.</em></h2></div><div><p>Consultation with Dr. Samik Sharma.</p><button class="button light" data-book>Book consultation</button></div></div></section>';
  $$('.detail-tabs button').forEach(b=>{b.onclick=()=>selectDetailTab(Number(b.dataset.tab));b.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();const i=(Number(b.dataset.tab)+(e.key==='ArrowRight'?1:-1)+tabNames.length)%tabNames.length;selectDetailTab(i);$$('.detail-tabs button')[i].focus()}}});
  document.title=p.title+' | Dr. Samik Sharma, Mohali';
 }
-function applySharedImages(){
- applyEdits();renderCurated();renderGrid();showSlide(activeSlide,false);
+function applySharedImages({animate=siteReady,detail=true}={}){
+ applyEdits();renderCurated(animate);renderGrid(animate);showSlide(activeSlide,false);
  $('#journeyPhoto').src=mediaUrl(placement('journey|'+selectedStep,null,journeyStages[selectedStep].photo));
  const theatre=$('.hero-clinical img'),doctor=$('.doctor-portrait img');
  if(theatre){theatre.src=mediaUrl(placement('section|theatre',null,'clinical-theatre.webp'));if(siteMedia.placements['section|theatre'])theatre.alt='Surgical care image'}
  if(doctor){doctor.src=mediaUrl(placement('section|doctor',null,'doctor.webp'));doctor.alt='Dr. Samik Sharma'}
  const logo=mediaUrl(placement('section|logo',null,'ss-aesthetics-logo.svg'));$$('.brand-logo,.ad-brand-mark').forEach(el=>el.src=logo);
  $('link[rel="icon"]').href=logo;
- if(routeView==='detail'&&activeProcedure){const id=activeProcedure.id,tab=Number($('.detail-tabs .selected')?.dataset?.tab||0);renderDetail(getProcedure(id));selectDetailTab(tab)}
+ if(detail&&routeView==='detail'&&activeProcedure){const id=activeProcedure.id,tab=Number($('.detail-tabs .selected')?.dataset?.tab||0);renderDetail(getProcedure(id));selectDetailTab(tab)}
 }
 function applyPublishedContent(content){
  settings=mergePublishedContent(content);
@@ -121,27 +121,29 @@ function applyPublishedContent(content){
  setHeading();renderFAQs();applyProfile();applySharedImages();
  if(routeView==='home')showSlide(settings.feature,false);
 }
-async function loadPublishedContent(){
- try{const data=await mediaRequest('/api/content');applyPublishedContent(data.content);contentState='ready';contentFailure='';}
+async function loadPublishedContent({signal}={}){
+ try{const data=await mediaRequest('/api/content',{signal});settings=mergePublishedContent(data.content);contentState='ready';contentFailure='';}
  catch(e){contentState='error';contentFailure=e.message;}
- if(routeView==='admin'&&adminSession?.authenticated)renderAdminWorkspace(activeAdminPage);
- scheduleBookingPopup();
 }
 async function savePublishedContent(patch,reset=false){
  const data=await mediaRequest('/api/content',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(reset?{action:'reset'}:{action:'save',patch})});
  applyPublishedContent(data.content);contentState='ready';contentFailure='';return data;
 }
-function route(){
- let tag;try{tag=decodeURIComponent(location.hash.slice(1)||(location.pathname.match(/^\/procedures\/([a-z-]+)\/?$/)?.[1]?'procedure/'+location.pathname.match(/^\/procedures\/([a-z-]+)\/?$/)[1]:'home'))}catch{tag='home'};
- const detail=tag.startsWith('procedure/')?getProcedure(tag.split('/')[1]):null;const admin=tag==='admin'||tag.startsWith('admin/');const next=detail?'detail':admin?'admin':'home';const was=routeView;routeView=next;document.body.classList.toggle('admin-mode',admin);document.querySelector('meta[name=robots]').content=admin?'noindex,nofollow':document.querySelector('meta[name=robots]').dataset.publicRobots||'noindex,nofollow';
+function currentRouteTag(){
+ try{const slug=location.pathname.match(/^\/procedures\/([a-z-]+)\/?$/)?.[1];return decodeURIComponent(location.hash.slice(1)||(slug?'procedure/'+slug:'home'))}catch{return 'home'}
+}
+function route({initial=false}={}){
+ if(!siteReady&&!initial)return;
+ const tag=currentRouteTag();
+ const detail=tag.startsWith('procedure/')?getProcedure(tag.split('/')[1]):null;const admin=tag==='admin'||tag.startsWith('admin/');const next=detail?'detail':admin?'admin':'home';const was=routeView;routeView=next;if(was==='admin'&&next!=='admin')publicEnteredAt=performance.now();document.body.classList.toggle('admin-mode',admin);document.querySelector('meta[name=robots]').content=admin?'noindex,nofollow':document.querySelector('meta[name=robots]').dataset.publicRobots||'noindex,nofollow';
  $('#homeView').hidden=next!=='home';$('#detailView').hidden=next!=='detail';$('#adminView').hidden=next!=='admin';$('.nav').classList.remove('open');$('.menu-toggle').setAttribute('aria-expanded','false');
- if(detail){clearTimeout(timer);renderDetail(detail);window.scrollTo({top:0,behavior:'instant'})}else if(admin){clearTimeout(timer);clearTimeout(bookingAutoTimer);bookingAutoTimer=null;if(dialog.open)dialog.close();activeProcedure=null;document.title='Administration | Dr. Samik Sharma';const section=tag.split('/')[1]||'overview';if(adminSession?.authenticated&&['overview','appointments'].includes(section)&&section!==activeAdminPage)appointmentState='idle';renderAdminWorkspace(section);window.scrollTo({top:0,behavior:'instant'})}else{activeProcedure=null;document.title='Dr. Samik Sharma | Plastic & Aesthetic Surgeon in Mohali';if(was!=='home'){setHeading();showSlide(settings.feature,false)}else startTimer();requestAnimationFrame(()=>{if(tag==='home'||tag.startsWith('procedure/'))window.scrollTo({top:0,behavior:was==='home'?'smooth':'instant'});else document.getElementById(tag)?.scrollIntoView({behavior:was==='home'?'smooth':'instant',block:'start'})})}
+ if(detail){clearTimeout(timer);renderDetail(detail,!initial);window.scrollTo({top:0,behavior:'instant'})}else if(admin){clearTimeout(timer);clearTimeout(bookingAutoTimer);bookingAutoTimer=null;if(dialog.open)dialog.close();activeProcedure=null;document.title='Administration | Dr. Samik Sharma';const section=tag.split('/')[1]||'overview';if(!initial&&adminSession?.authenticated&&['overview','appointments'].includes(section)&&section!==activeAdminPage)appointmentState='idle';renderAdminWorkspace(section);window.scrollTo({top:0,behavior:'instant'})}else{activeProcedure=null;document.title='Dr. Samik Sharma | Plastic & Aesthetic Surgeon in Mohali';if(was!=='home'&&!initial){showSlide(settings.feature,false)}else startTimer();requestAnimationFrame(()=>{if(tag==='home'||tag.startsWith('procedure/'))window.scrollTo({top:0,behavior:!initial&&was==='home'?'smooth':'instant'});else document.getElementById(tag)?.scrollIntoView({behavior:!initial&&was==='home'?'smooth':'instant',block:'start'})})}
 }
 window.addEventListener('hashchange',route);
 window.addEventListener('scroll',()=>{const top=window.scrollY;$('#header').classList.toggle('scrolled',top>12);const max=document.documentElement.scrollHeight-window.innerHeight;$('.scroll-progress').style.width=(max>0?Math.min(100,top/max*100):0)+'%'},{passive:true});
 $('.menu-toggle').onclick=()=>{const open=$('.nav').classList.toggle('open');$('.menu-toggle').setAttribute('aria-expanded',String(open))};
 const dialog=$('#bookingDialog'), bookingForm=$('#bookingForm'), bookingName=$('#bookingName'), bookingPhone=$('#bookingPhone'), bookingMessage=$('#bookingMessage');
-let bookingAutoTimer=null, bookingPresented=false, bookingBusy=false, bookingMode=false;try{bookingPresented=sessionStorage.getItem('ss-booking-presented')==='1'}catch{}
+let bookingAutoTimer=null, bookingPresented=false, bookingBusy=false, bookingMode=false, publicEnteredAt=0;
 function syncBookingMode(){
  bookingMode=settings.acceptRequests!==false;
  if(!bookingBusy){$('#bookingSubmit').textContent='Book Appointment';$('#bookingSubmit').disabled=!bookingMode;}
@@ -154,17 +156,17 @@ function resetBooking(){
  bookingForm.reset();bookingName.setCustomValidity('');bookingPhone.setCustomValidity('');$('#bookingConcern').setCustomValidity('');$('#bookingDate').min=bookingToday();bookingMessage.textContent='';bookingMessage.hidden=true;bookingMessage.classList.remove('booking-error');$('#bookingSubmit').hidden=false;syncBookingMode();
 }
 function openBooking(auto=false){
- if(dialog.open||routeView==='admin')return;
- clearTimeout(bookingAutoTimer);bookingAutoTimer=null;bookingPresented=true;try{sessionStorage.setItem('ss-booking-presented','1')}catch{}
+ if(!siteReady||dialog.open||routeView==='admin')return;
+ clearTimeout(bookingAutoTimer);bookingAutoTimer=null;bookingPresented=true;
  resetBooking();dialog.showModal();
  if(auto)dialog.querySelector('.booking-close').focus({preventScroll:true});else bookingName.focus({preventScroll:true});
 }
 function scheduleBookingPopup(){
- if(contentState==='loading'||!settings.popupEnabled||bookingPresented||bookingAutoTimer!==null||routeView==='admin'||document.hidden)return;
+ if(!siteReady||!settings.popupEnabled||bookingPresented||bookingAutoTimer!==null||routeView==='admin'||document.hidden)return;
  bookingAutoTimer=setTimeout(()=>{
   bookingAutoTimer=null;
   if(settings.popupEnabled&&!bookingPresented&&routeView!=='admin'&&!document.hidden)openBooking(true);
- },Math.max(0,settings.popupDelay*1000-performance.now()));
+ },Math.max(0,publicEnteredAt+settings.popupDelay*1000-performance.now()));
 }
 bookingName.addEventListener('input',()=>bookingName.setCustomValidity(''));
 bookingPhone.addEventListener('input',()=>bookingPhone.setCustomValidity(''));
@@ -196,6 +198,41 @@ dialog.onclick=e=>{if(e.target===dialog&&!bookingBusy)dialog.close()};
 $('#privacyLink').onclick=e=>{e.preventDefault();$('#privacyDialog').showModal();};
 $('#bookingPrivacy').onclick=e=>{e.preventDefault();$('#privacyDialog').showModal();};
 $('#currentYear').textContent=String(new Date().getFullYear());
-const observer=new IntersectionObserver(entries=>entries.forEach(({target,isIntersecting})=>{if(isIntersecting){target.classList.add('visible');observer.unobserve(target)}}),{threshold:.1});
-$$('.reveal').forEach(el=>{el.classList.add('ready');observer.observe(el)});
-setHeading();renderCurated();renderGrid();renderFAQs();applyProfile();syncBookingMode();showSlide(settings.feature,false);route();loadPublishedContent();loadSiteMedia();
+function initializeReveals(){
+ const observer=new IntersectionObserver(entries=>entries.forEach(({target,isIntersecting})=>{if(isIntersecting){target.classList.add('visible');observer.unobserve(target)}}),{threshold:.1});
+ $$('.reveal').forEach(el=>{
+  const rect=el.getBoundingClientRect();
+  if(rect.height>0&&rect.top<window.innerHeight&&rect.bottom>0)el.classList.add('visible');
+  else{el.classList.add('ready');observer.observe(el);}
+ });
+}
+async function initializeSite(){
+ const tag=currentRouteTag(),initialAdmin=tag==='admin'||tag.startsWith('admin/');
+ const controller=new AbortController();
+ const deadline=setTimeout(()=>controller.abort(),initialAdmin?5000:2200);
+ const options={render:false,signal:controller.signal};
+ try{
+  // Load authoritative content and media together. The admin gate and first
+  // appointment list are also resolved before showing an authenticated workspace.
+  const jobs=[loadPublishedContent(options),loadSiteMedia(options)];
+  // Both editorial faces are preloaded; give the font a bounded opportunity
+  // to settle before first paint so fallback glyphs do not jump on refresh.
+  if(document.fonts?.load)jobs.push(Promise.race([Promise.allSettled([document.fonts.load('24px Editorial'),document.fonts.load('italic 24px Editorial')]),new Promise(resolve=>setTimeout(resolve,350))]));
+  if(initialAdmin){
+   activeAdminPage=Object.hasOwn(adminPageBuilders,tag.split('/')[1])?tag.split('/')[1]:'overview';
+   jobs.push((async()=>{await loadAdminSession(options);if(adminSession?.authenticated&&['overview','appointments'].includes(activeAdminPage))await loadAppointments(options);})());
+  }
+  await Promise.allSettled(jobs);
+ }finally{
+  clearTimeout(deadline);
+  // One DOM commit, one route render; no rehydration-induced animation replay.
+  activeSlide=settings.feature;
+  setHeading();renderFAQs();applyProfile();syncBookingMode();applySharedImages({animate:false,detail:false});
+  route({initial:true});initializeReveals();
+  siteReady=true;
+  document.documentElement.removeAttribute('data-site-booting');
+  if(typeof startupFailsafe!=='undefined')clearTimeout(startupFailsafe);
+  startTimer();scheduleBookingPopup();
+ }
+}
+initializeSite();

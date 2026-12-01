@@ -27,15 +27,15 @@ let mediaCatalog=[...builtInMedia],siteMedia={uploads:[],placements:{}},mediaSta
 function validMedia(file,fallback){return mediaCatalog.some(m=>m.file===file)?file:fallback}
 function placement(key,local,fallback){return validMedia(siteMedia.placements[key],validMedia(local,fallback))}
 function mediaUrl(file){return 'assets/'+file}
-function useSiteMedia(data){siteMedia={uploads:Array.isArray(data.uploads)?data.uploads:[],placements:data.placements||{}};mediaCatalog=[...builtInMedia,...siteMedia.uploads.filter(m=>/^upload-[a-f0-9-]{36}\.(jpg|png|webp)$/.test(m.file))];mediaState=data.configured===false?'error':'ready';mediaFailure=data.configured===false?'Connect the private Vercel Blob store before uploading or publishing images.':'';if(typeof applySharedImages==='function')applySharedImages()}
+function useSiteMedia(data,{render=true}={}){siteMedia={uploads:Array.isArray(data.uploads)?data.uploads:[],placements:data.placements||{}};mediaCatalog=[...builtInMedia,...siteMedia.uploads.filter(m=>/^upload-[a-f0-9-]{36}\.(jpg|png|webp)$/.test(m.file))];mediaState=data.configured===false?'error':'ready';mediaFailure=data.configured===false?'Connect the private Vercel Blob store before uploading or publishing images.':'';if(render&&typeof applySharedImages==='function')applySharedImages()}
 async function mediaRequest(path,options={}){
  const r=await fetch(path,{...options,credentials:'same-origin',cache:'no-store'});let d;
  try{d=await r.json()}catch{throw new Error('Media storage did not return a valid response. Please reload and try again.')}
- if(!r.ok){if(r.status===401&&path!=='/api/admin-session'&&typeof adminSession!=='undefined'){adminSession=null;appointmentRows=[];appointmentState='idle';selectedEnquiryId=null;if(routeView==='admin')renderAdminWorkspace(activeAdminPage)}throw new Error(d.error||'Media operation failed.')}return d;
+ if(!r.ok){if(r.status===401&&path!=='/api/admin-session'&&typeof adminSession!=='undefined'){adminSession=null;appointmentRows=[];appointmentState='idle';selectedEnquiryId=null;if(siteReady&&routeView==='admin')renderAdminWorkspace(activeAdminPage)}throw new Error(d.error||'Media operation failed.')}return d;
 }
-async function loadSiteMedia(){
- try{useSiteMedia(await mediaRequest('/api/media'))}catch(e){mediaState='error';mediaFailure=e.message}
- if(routeView==='admin'&&['media','homepage','procedures','overview','profile'].includes(activeAdminPage))renderAdminWorkspace(activeAdminPage);
+async function loadSiteMedia({render=true,signal}={}){
+ try{useSiteMedia(await mediaRequest('/api/media',{signal}),{render})}catch(e){mediaState='error';mediaFailure=e.message}
+ if(render&&siteReady&&routeView==='admin'&&['media','homepage','procedures','overview','profile'].includes(activeAdminPage))renderAdminWorkspace(activeAdminPage);
 }
 async function saveSharedMedia(placements){const data=await mediaRequest('/api/media/placements',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({placements})});useSiteMedia(data);return data}
 function mediaSlots(){return [
@@ -76,10 +76,10 @@ let appointmentRows=[],appointmentState='idle',appointmentError='',appointmentPr
 let activeAdminPage='overview',selectedEnquiryId=null,selectedProcedureId='rhinoplasty',adminToastTimer=null;
 const appointmentDate=value=>new Date(value).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'});
 const preferredAppointmentDate=value=>value?new Date(value+'T00:00:00Z').toLocaleDateString('en-IN',{dateStyle:'medium',timeZone:'UTC'}):'Not specified';
-async function loadAppointments(){
+async function loadAppointments({render=true,signal}={}){
  if(appointmentPromise)return appointmentPromise;
  appointmentState='loading';
- appointmentPromise=mediaRequest('/api/enquiries').then(data=>{if(!adminSession?.authenticated)return;appointmentRows=Array.isArray(data.requests)?data.requests:[];appointmentState='ready';appointmentError='';}).catch(e=>{appointmentRows=[];appointmentState='error';appointmentError=e.message;}).finally(()=>{appointmentPromise=null;if(routeView==='admin'&&adminSession?.authenticated&&['overview','appointments'].includes(activeAdminPage))renderAdminWorkspace(activeAdminPage)});
+ appointmentPromise=mediaRequest('/api/enquiries',{signal}).then(data=>{if(!adminSession?.authenticated)return;appointmentRows=Array.isArray(data.requests)?data.requests:[];appointmentState='ready';appointmentError='';}).catch(e=>{appointmentRows=[];appointmentState='error';appointmentError=e.message;}).finally(()=>{appointmentPromise=null;if(render&&siteReady&&routeView==='admin'&&adminSession?.authenticated&&['overview','appointments'].includes(activeAdminPage))renderAdminWorkspace(activeAdminPage)});
  return appointmentPromise;
 }
 function statusTag(status){return '<span class="ad-status ad-'+status.toLowerCase()+'">'+esc(status)+'</span>'}
@@ -200,7 +200,7 @@ function bindProfile(){
  $('#adSaveProfile').onclick=()=>{const role=$('#adProfileRole').value.trim(),bio=$('#adProfileBio').value.trim();if(!role||!bio){adToast('Complete both profile fields.','warning');return;}adSave({profile:{role,bio}},'Doctor profile updated.',$('#adSaveProfile'))};
  $('#adSaveContact').onclick=()=>{const clinic=$('#adClinic').value.trim(),phone=$('#adClinicPhone').value.trim();if(!clinic||!/^\+[0-9 ()-]+$/.test(phone)||phone.replace(/\D/g,'').length<7||phone.replace(/\D/g,'').length>15){adToast('Enter a valid clinic location and phone.','warning');return;}adSave({profile:{clinic,phone}},'Contact details updated.',$('#adSaveContact'))};
 }
-function settingsMarkup(){return '<div class="ad-edit-layout">'+adPanel('Appointment popup','Control the automatic consultation prompt.','<label class="ad-switch-row"><div><strong>Show automatically on entry</strong><p>Opens once during a browsing session.</p></div><input id="adPopupEnabled" type="checkbox" '+(settings.popupEnabled?'checked':'')+'></label>'+adField('Delay after entry (seconds)','adPopupDelay',settings.popupDelay,{type:'number',min:1,maxValue:30})+'<div class="ad-actions">'+adButton('Save settings','check',true,'id="adSaveSettings"')+'</div>')+adPanel('Live website','Account and data handling.','<div class="ad-setting-item"><span class="ad-status ad-scheduled">Password-protected admin</span><p>Admin access is verified by the server before content or media can be changed.</p></div><div class="ad-setting-item"><strong>Content storage</strong><p>Image and content changes are published to the live website across devices.</p></div><div class="ad-setting-item"><strong>Consultation inbox</strong><p>When enabled, the Book Appointment form stores contact details, optional age and preferred date, brief concern and consent in the private inbox. When paused, online submission is disabled; the separate WhatsApp and call links remain available.</p></div><label class="ad-switch-row"><div><strong>Accept website callback requests</strong><p>Enable only after the practice has approved the privacy notice, contact number and hosting plan.</p></div><input id="adRequestsEnabled" type="checkbox" '+(settings.acceptRequests?'checked':'')+'></label><div class="ad-actions">'+adButton('Save inbox setting','check',true,'id="adSaveInbox"')+'</div><div class="ad-actions">'+adButton('Restore default text','',false,'id="adResetContent"')+'</div>')+'</div>'}
+function settingsMarkup(){return '<div class="ad-edit-layout">'+adPanel('Appointment popup','Control the automatic consultation prompt.','<label class="ad-switch-row"><div><strong>Show automatically on entry</strong><p>Opens once per page load, including on refresh.</p></div><input id="adPopupEnabled" type="checkbox" '+(settings.popupEnabled?'checked':'')+'></label>'+adField('Delay after entry (seconds)','adPopupDelay',settings.popupDelay,{type:'number',min:1,maxValue:30})+'<div class="ad-actions">'+adButton('Save settings','check',true,'id="adSaveSettings"')+'</div>')+adPanel('Live website','Account and data handling.','<div class="ad-setting-item"><span class="ad-status ad-scheduled">Password-protected admin</span><p>Admin access is verified by the server before content or media can be changed.</p></div><div class="ad-setting-item"><strong>Content storage</strong><p>Image and content changes are published to the live website across devices.</p></div><div class="ad-setting-item"><strong>Consultation inbox</strong><p>When enabled, the Book Appointment form stores contact details, optional age and preferred date, brief concern and consent in the private inbox. When paused, online submission is disabled; the separate WhatsApp and call links remain available.</p></div><label class="ad-switch-row"><div><strong>Accept website callback requests</strong><p>Enable only after the practice has approved the privacy notice, contact number and hosting plan.</p></div><input id="adRequestsEnabled" type="checkbox" '+(settings.acceptRequests?'checked':'')+'></label><div class="ad-actions">'+adButton('Save inbox setting','check',true,'id="adSaveInbox"')+'</div><div class="ad-actions">'+adButton('Restore default text','',false,'id="adResetContent"')+'</div>')+'</div>'}
 function bindSettings(){
  $('#adSaveSettings').onclick=()=>adSave({popupEnabled:$('#adPopupEnabled').checked,popupDelay:Math.max(1,Math.min(30,Math.round(Number($('#adPopupDelay').value)||3)))},'Popup settings updated.',$('#adSaveSettings'));
  $('#adSaveInbox').onclick=()=>{const acceptRequests=$('#adRequestsEnabled').checked;if(acceptRequests&&!settings.acceptRequests&&!confirm('Enable private website callback collection? Confirm that the practice has approved its privacy notice, contact number, data handling and hosting plan.'))return;adSave({acceptRequests},acceptRequests?'Consultation inbox enabled.':'Consultation inbox paused.',$('#adSaveInbox'))};
@@ -221,11 +221,29 @@ function renderWorkspace(section='overview'){
 }
 
 // Vercel: access is verified by the API, not by a client-side flag.
-let adminSession=null, adminSessionPromise=null;
+let adminSession=null, adminSessionPromise=null,adminAccessFailure='';
+async function loadAdminSession({signal}={}){
+ if(adminSessionPromise)return adminSessionPromise;
+ adminSessionPromise=mediaRequest('/api/admin-session',{signal}).then(session=>{adminSession=session;adminAccessFailure='';}).catch(error=>{adminSession={authenticated:false,configured:null};adminAccessFailure='Could not check admin access. Please try again.';}).finally(()=>{adminSessionPromise=null;});
+ return adminSessionPromise;
+}
+async function prepareAuthenticatedWorkspace(){
+ // Load private media and (for inbox sections) requests before replacing the
+ // sign-in card. This prevents three successive workspace repaints.
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),5000);
+ const opts={render:false,signal:controller.signal};
+ const jobs=[loadSiteMedia(opts)];
+ if(['overview','appointments'].includes(activeAdminPage))jobs.push(loadAppointments(opts));
+ await Promise.allSettled(jobs);
+ clearTimeout(timeout);
+ if(routeView==='admin'&&adminSession?.authenticated){applySharedImages({animate:false,detail:false});renderAdminWorkspace(activeAdminPage);}
+}
+
 function adminGate(section, message=''){
  activeAdminPage=Object.hasOwn(adminPageBuilders,section)?section:'overview';
  const configured=adminSession?.configured;
- $('#adminView').innerHTML='<div class="ad-auth-screen"><div class="ad-auth-card"><a class="brand" href="#home"><img class="brand-logo" src="assets/ss-aesthetics-logo.svg" alt="SS Aesthetics"></a><p class="ad-kicker">PRACTICE STUDIO</p><h1>Administration</h1><p>Sign in to manage website content, images and consultation requests.</p>'+(adminSession===null?'<p role="status">Checking admin access…</p>':configured===false?'<p role="status">Admin access is not configured correctly. The site administrator must set ADMIN_ACCESS_KEY to a 64-character hexadecimal key in Vercel Production and redeploy.</p>':'<form id="adLoginForm"><label for="adAccessKey">Practice access key</label><input id="adAccessKey" type="password" autocomplete="current-password" required maxlength="64"><button type="submit" class="ad-btn ad-primary">Sign in</button></form>')+'<p id="adLoginStatus" role="alert">'+esc(message)+'</p><a href="#home">Return to website</a></div></div>';
+ $('#adminView').innerHTML='<div class="ad-auth-screen"><div class="ad-auth-card"><a class="brand" href="#home"><img class="brand-logo" src="assets/ss-aesthetics-logo.svg" alt="SS Aesthetics"></a><p class="ad-kicker">PRACTICE STUDIO</p><h1>Administration</h1><p>Sign in to manage website content, images and consultation requests.</p>'+(adminSession===null?'<p role="status">Checking admin access…</p>':adminAccessFailure?'<p role="status">'+esc(adminAccessFailure)+'</p><button id="adRetryAccess" class="ad-btn ad-primary">Try again</button>':configured===false?'<p role="status">Admin access is not configured correctly. The site administrator must set ADMIN_ACCESS_KEY to a 64-character hexadecimal key in Vercel Production and redeploy.</p>':'<form id="adLoginForm"><label for="adAccessKey">Practice access key</label><input id="adAccessKey" type="password" autocomplete="current-password" required maxlength="64"><button type="submit" class="ad-btn ad-primary">Sign in</button></form>')+'<p id="adLoginStatus" role="alert">'+esc(message)+'</p><a href="#home">Return to website</a></div></div>';
+ const retry=$('#adRetryAccess');if(retry)retry.onclick=()=>{adminSession=null;adminAccessFailure='';renderAdminWorkspace(activeAdminPage)};
  const form=$('#adLoginForm');
  if(form)form.onsubmit=async e=>{
   e.preventDefault();
@@ -234,7 +252,7 @@ function adminGate(section, message=''){
   try{
    const session=await mediaRequest('/api/admin-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'login',key:field.value})});
    field.value='';adminSession=session;
-   if(routeView==='admin'){renderAdminWorkspace(activeAdminPage);await loadSiteMedia()}
+   if(routeView==='admin')await prepareAuthenticatedWorkspace()
   }catch(error){field.value='';$('#adLoginStatus').textContent=error.message;button.disabled=false}
  };
 }
@@ -247,8 +265,10 @@ function renderAdminWorkspace(section='overview'){
   if(top){const logout=document.createElement('button');logout.className='ad-btn';logout.textContent='Sign out';logout.onclick=async()=>{try{await mediaRequest('/api/admin-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})});adminSession={authenticated:false,configured:true};appointmentRows=[];appointmentState='idle';appointmentError='';selectedEnquiryId=null;adminGate(activeAdminPage);await loadSiteMedia()}catch(error){adToast(error.message,'warning')}};top.append(logout)}
   return;
  }
+ if(adminSession===null&&adminSessionPromise)return;
  adminGate(activeAdminPage);
- if(adminSession===null&&!adminSessionPromise){
-  adminSessionPromise=mediaRequest('/api/admin-session').then(session=>{adminSession=session;if(routeView==='admin'){renderAdminWorkspace(activeAdminPage);if(session.authenticated)loadSiteMedia()}}).catch(error=>{adminSession={authenticated:false,configured:false};if(routeView==='admin')adminGate(activeAdminPage,error.message)}).finally(()=>adminSessionPromise=null);
+ if(adminSession===null){
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),5000);
+  loadAdminSession({signal:controller.signal}).then(async()=>{clearTimeout(timeout);if(routeView!=='admin')return;if(adminSession?.authenticated)await prepareAuthenticatedWorkspace();else adminGate(activeAdminPage)});
  }
 }
