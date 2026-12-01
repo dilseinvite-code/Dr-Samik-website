@@ -14,7 +14,7 @@ const procedures=[
 ];
 
 const BASE=procedures.map(p=>({...p}));
-const defaultSettings={title:'Artistry\nmeets\nanatomy.',copy:'Plastic, aesthetic and reconstructive surgery. Care centred on you.',feature:0,interval:10,edits:{},heroImages:{},popupEnabled:true,popupDelay:3,acceptRequests:true,profile:{role:'Senior Consultant — Plastic & Aesthetic Surgery',bio:'MBBS, MS (General Surgery), DrNB (Plastic Surgery). With international fellowship training in plastic, reconstructive and facial aesthetic surgery, Dr. Sharma practises at Shalby Hospital, Mohali.',clinic:'Shalby Hospital, Mohali',phone:'+91 98778 58039'},faqs:[]};
+const defaultSettings={title:'Artistry\nmeets\nanatomy.',copy:'Plastic, aesthetic and reconstructive surgery. Care centred on you.',feature:0,interval:10,edits:{},heroImages:{},popupEnabled:true,popupDelay:4,acceptRequests:true,profile:{role:'Senior Consultant — Plastic & Aesthetic Surgery',bio:'MBBS, MS (General Surgery), DrNB (Plastic Surgery). With international fellowship training in plastic, reconstructive and facial aesthetic surgery, Dr. Sharma practises at Shalby Hospital, Mohali.',clinic:'Shalby Hospital, Mohali',phone:'+91 98778 58039'},faqs:[]};
 const features=[
  {category:'Face',id:'rhinoplasty',photo:'editorial-face-assessment.webp',inset:'clinical-rhinoplasty.webp',alt:'Illustrative rhinoplasty consultation and nasal profile assessment'},
  {category:'Body',id:'liposuction',photo:'editorial-body-assessment.webp',inset:'clinical-liposuction.webp',alt:'Illustrative body-contouring consultation with an anatomical model'},
@@ -305,9 +305,14 @@ async function initializeSite(){
   // One DOM commit, one route render; no rehydration-induced animation replay.
   activeSlide=settings.feature;
   setHeading();renderFAQs();applyProfile();syncBookingMode();applySharedImages({animate:false,detail:false});
-  route({initial:true});initializeReveals();
+  route({initial:true});
   siteReady=true;
   document.documentElement.removeAttribute('data-site-booting');
+  // Reset after unlocking the document, before observing the first viewport.
+  if(typeof reloadToTop!=='undefined'&&reloadToTop)window.scrollTo({top:0,left:0,behavior:'instant'});
+  initializeReveals();
+  // Give the visitor the full configured delay after the visible page is ready.
+  publicEnteredAt=performance.now();
   if(typeof startupFailsafe!=='undefined')clearTimeout(startupFailsafe);
   startEditorialMotion();startTimer();scheduleBookingPopup();
  }

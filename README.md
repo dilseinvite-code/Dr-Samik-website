@@ -46,7 +46,7 @@ Sign in using the existing 64-character randomly generated hexadecimal `ADMIN_AC
 - Procedures: edit 11 procedure titles, descriptions and card/detail images.
 - Image manager: upload JPG, PNG or WebP up to 4 MB, choose a website slot, preview and publish. The original bundled photo can be restored. Use only images authorised for public display. Do not upload identifiable patient photos without appropriate permission.
 - FAQs, doctor & contact and site settings: save changes to the actual shared site; no redeployment required. Use a full international clinic phone number (with +country code).
-- The consultation prompt opens three seconds after each fresh page load, including refresh, by default. It appears once per page load, is suppressed on admin routes, and can be disabled or adjusted.
+- The consultation prompt opens four seconds after the public page is ready, including refresh, by default. Refresh returns to the top; normal section links and direct admin/procedure routes are preserved. It appears once per page load, is suppressed on admin routes, and can be disabled or adjusted.
 - The site waits for the initial published content and media together before its first render; the admin entry also verifies the session and loads its initial inbox data without showing the public homepage.
 
 ### Before commercial launch

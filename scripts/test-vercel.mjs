@@ -150,20 +150,38 @@ console.log('Passed separate appointment request and direct WhatsApp chat contro
 assert.match(html,/<script src="\.\/boot\.js"><\/script>/);
 assert.ok(html.includes('id="startupScreen"'));
 assert.ok(!app.includes('ss-booking-presented'));
+// The early boot hook disables browser scroll restoration on reload, removes
+// only homepage section fragments, and leaves fresh deep links/routes alone.
+const bootCode=await readFile('site/boot.js','utf8');
+function bootTest(type,hash,pathname='/',legacy=false){
+ const calls=[],location={hash,pathname,search:'?source=site'};
+ const history={state:{},scrollRestoration:'auto',replaceState:(_state,_title,url)=>calls.push(['replace',url])};
+ const c={location,history,performance:{getEntriesByType:()=>legacy?[]:[{type}],navigation:{type:legacy?1:0}},document:{documentElement:{setAttribute:()=>{}}},window:{scrollTo:o=>calls.push(['scroll',o.top,o.left,o.behavior])},setTimeout:()=>1};
+ runInNewContext(bootCode,c);
+ const isReload=type==='reload'||legacy;
+ assert.equal(history.scrollRestoration,isReload?'manual':'auto');
+ if(isReload){
+  const strip=/^#(?:home|procedures|journey|about|faqs|contact)$/.test(hash);
+  assert.deepEqual(calls,strip?[['replace',pathname+'?source=site'],['scroll',0,0,'instant']]:[['scroll',0,0,'instant']]);
+ }else assert.deepEqual(calls,[]);
+}
+bootTest('reload','#procedures');bootTest('reload','');bootTest('reload','#admin/appointments');bootTest('reload','','/procedures/rhinoplasty');bootTest('navigate','#journey');bootTest('back_forward','#about');bootTest('navigate','#faqs','/',true);
+assert.match(app,/popupDelay:4/);
 const startupCode=app.slice(app.indexOf('async function initializeSite(){'),app.indexOf('\ninitializeSite();'));
 function deferred(){let resolve;const promise=new Promise(r=>{resolve=r});return {promise,resolve};}
-async function startupTest(tag){
+async function startupTest(tag,reloading=false){
  const content=deferred(),media=deferred(),session=deferred(),inbox=deferred(),paints=[];
- const c={currentRouteTag:()=>tag,AbortController,setTimeout:()=>1,clearTimeout:()=>{},document:{documentElement:{removeAttribute:()=>paints.push('reveal')}},settings:{feature:2},activeSlide:0,adminPageBuilders:{overview:true,appointments:true},adminSession:null,activeAdminPage:'overview',siteReady:false,loadPublishedContent:opts=>{assert.equal(opts.render,false);return content.promise},loadSiteMedia:opts=>{assert.equal(opts.render,false);return media.promise},loadAdminSession:async opts=>{assert.equal(opts.render,false);await session.promise;c.adminSession={authenticated:true}},loadAppointments:opts=>{assert.equal(opts.render,false);return inbox.promise},setHeading:()=>paints.push('heading'),renderFAQs:()=>paints.push('faqs'),applyProfile:()=>paints.push('profile'),syncBookingMode:()=>paints.push('booking'),applySharedImages:opts=>{assert.equal(opts.animate,false);paints.push('media')},route:opts=>{assert.equal(opts.initial,true);paints.push('route')},initializeReveals:()=>{},startEditorialMotion:()=>paints.push('motion'),startTimer:()=>{},scheduleBookingPopup:()=>paints.push('popup')};
+ const c={currentRouteTag:()=>tag,reloadToTop:reloading,window:{scrollTo:options=>{assert.equal(options.top,0);assert.equal(options.behavior,'instant');paints.push('top')}},performance:{now:()=>1234},publicEnteredAt:0,AbortController,setTimeout:()=>1,clearTimeout:()=>{},document:{documentElement:{removeAttribute:()=>paints.push('reveal')}},settings:{feature:2},activeSlide:0,adminPageBuilders:{overview:true,appointments:true},adminSession:null,activeAdminPage:'overview',siteReady:false,loadPublishedContent:opts=>{assert.equal(opts.render,false);return content.promise},loadSiteMedia:opts=>{assert.equal(opts.render,false);return media.promise},loadAdminSession:async opts=>{assert.equal(opts.render,false);await session.promise;c.adminSession={authenticated:true}},loadAppointments:opts=>{assert.equal(opts.render,false);return inbox.promise},setHeading:()=>paints.push('heading'),renderFAQs:()=>paints.push('faqs'),applyProfile:()=>paints.push('profile'),syncBookingMode:()=>paints.push('booking'),applySharedImages:opts=>{assert.equal(opts.animate,false);paints.push('media')},route:opts=>{assert.equal(opts.initial,true);paints.push('route')},initializeReveals:()=>{},startEditorialMotion:()=>paints.push('motion'),startTimer:()=>{},scheduleBookingPopup:()=>paints.push('popup')};
  const pending=runInNewContext(startupCode+'initializeSite()',c);
  content.resolve();await Promise.resolve();assert.equal(paints.length,0);
  media.resolve();await Promise.resolve();
  if(tag.startsWith('admin')){session.resolve();await Promise.resolve();assert.equal(paints.length,0);inbox.resolve();}
  await pending;
- assert.deepEqual(paints,['heading','faqs','profile','booking','media','route','reveal','motion','popup']);
+ assert.deepEqual(paints,['heading','faqs','profile','booking','media','route','reveal',...(reloading?['top']:[]),'motion','popup']);
+ assert.equal(c.publicEnteredAt,1234);
  assert.equal(c.siteReady,true);
 }
-await startupTest('home');await startupTest('admin/appointments');
+await startupTest('home');await startupTest('home',true);await startupTest('admin/appointments',true);
 // Localized motion: a new slide retains the old photo until the wipe ends;
  // rapid clicks and reduced-motion mode never leave stale layers behind.
 const heroLayerCode=app.slice(app.indexOf('function updateHeroLayers('),app.indexOf('// Keep the previously decoded photo'));
@@ -185,17 +203,17 @@ function motionLayerTest(){
 motionLayerTest();
 console.log('Passed layered hero transitions, rapid selection and reduced-motion behavior.');
 const schedulerCode=app.slice(app.indexOf('function scheduleBookingPopup(){'),app.indexOf("bookingName.addEventListener('input'"));
-function popupTest(routeView='home',enabled=true,delay=3){
+function popupTest(routeView='home',enabled=true,delay=4){
  let scheduled,scheduledDelay,opened=0;
- const state={siteReady:true,settings:{popupEnabled:enabled,popupDelay:delay},bookingPresented:false,bookingAutoTimer:null,routeView,document:{hidden:false},publicEnteredAt:0,performance:{now:()=>1000},setTimeout:(fn,ms)=>{scheduled=fn;scheduledDelay=ms;return 1},openBooking:()=>{opened++;state.bookingPresented=true}};
+ const state={siteReady:true,settings:{popupEnabled:enabled,popupDelay:delay},bookingPresented:false,bookingAutoTimer:null,routeView,document:{hidden:false},publicEnteredAt:1000,performance:{now:()=>1000},setTimeout:(fn,ms)=>{scheduled=fn;scheduledDelay=ms;return 1},openBooking:()=>{opened++;state.bookingPresented=true}};
  runInNewContext(schedulerCode+'scheduleBookingPopup()',state);
  if(routeView==='admin'||!enabled){assert.equal(scheduled,undefined);return;}
- assert.equal(scheduledDelay,delay*1000-1000);scheduled();assert.equal(opened,1);
+ assert.equal(scheduledDelay,delay*1000);scheduled();assert.equal(opened,1);
  runInNewContext('scheduleBookingPopup()',state);assert.equal(state.bookingAutoTimer,null);
 }
 popupTest();popupTest(); // separate page loads, each gets its own timer
 popupTest('admin');popupTest('home',false);popupTest('home',true,5);
-console.log('Passed single-render startup, authenticated admin startup, and once-per-refresh consultation timer.');
+console.log('Passed refresh-to-top, preserved deep links, single-render startup, authenticated admin startup, and four-second consultation timer.');
 console.log('Passed persistent content merges, launch SEO assets, private consultation inbox, consent, duplicate suppression, rate limits, authorization, status updates and deletion.');
 
 console.log('Passed Vercel build, fail-closed admin session, forged credentials, same-origin enforcement, upload and private/public image delivery, placement restoration, concurrent saves, and logout.');
