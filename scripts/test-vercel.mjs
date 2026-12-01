@@ -154,16 +154,36 @@ const startupCode=app.slice(app.indexOf('async function initializeSite(){'),app.
 function deferred(){let resolve;const promise=new Promise(r=>{resolve=r});return {promise,resolve};}
 async function startupTest(tag){
  const content=deferred(),media=deferred(),session=deferred(),inbox=deferred(),paints=[];
- const c={currentRouteTag:()=>tag,AbortController,setTimeout:()=>1,clearTimeout:()=>{},document:{documentElement:{removeAttribute:()=>paints.push('reveal')}},settings:{feature:2},activeSlide:0,adminPageBuilders:{overview:true,appointments:true},adminSession:null,activeAdminPage:'overview',siteReady:false,loadPublishedContent:opts=>{assert.equal(opts.render,false);return content.promise},loadSiteMedia:opts=>{assert.equal(opts.render,false);return media.promise},loadAdminSession:async opts=>{assert.equal(opts.render,false);await session.promise;c.adminSession={authenticated:true}},loadAppointments:opts=>{assert.equal(opts.render,false);return inbox.promise},setHeading:()=>paints.push('heading'),renderFAQs:()=>paints.push('faqs'),applyProfile:()=>paints.push('profile'),syncBookingMode:()=>paints.push('booking'),applySharedImages:opts=>{assert.equal(opts.animate,false);paints.push('media')},route:opts=>{assert.equal(opts.initial,true);paints.push('route')},initializeReveals:()=>{},startTimer:()=>{},scheduleBookingPopup:()=>paints.push('popup')};
+ const c={currentRouteTag:()=>tag,AbortController,setTimeout:()=>1,clearTimeout:()=>{},document:{documentElement:{removeAttribute:()=>paints.push('reveal')}},settings:{feature:2},activeSlide:0,adminPageBuilders:{overview:true,appointments:true},adminSession:null,activeAdminPage:'overview',siteReady:false,loadPublishedContent:opts=>{assert.equal(opts.render,false);return content.promise},loadSiteMedia:opts=>{assert.equal(opts.render,false);return media.promise},loadAdminSession:async opts=>{assert.equal(opts.render,false);await session.promise;c.adminSession={authenticated:true}},loadAppointments:opts=>{assert.equal(opts.render,false);return inbox.promise},setHeading:()=>paints.push('heading'),renderFAQs:()=>paints.push('faqs'),applyProfile:()=>paints.push('profile'),syncBookingMode:()=>paints.push('booking'),applySharedImages:opts=>{assert.equal(opts.animate,false);paints.push('media')},route:opts=>{assert.equal(opts.initial,true);paints.push('route')},initializeReveals:()=>{},startEditorialMotion:()=>paints.push('motion'),startTimer:()=>{},scheduleBookingPopup:()=>paints.push('popup')};
  const pending=runInNewContext(startupCode+'initializeSite()',c);
  content.resolve();await Promise.resolve();assert.equal(paints.length,0);
  media.resolve();await Promise.resolve();
  if(tag.startsWith('admin')){session.resolve();await Promise.resolve();assert.equal(paints.length,0);inbox.resolve();}
  await pending;
- assert.deepEqual(paints,['heading','faqs','profile','booking','media','route','reveal','popup']);
+ assert.deepEqual(paints,['heading','faqs','profile','booking','media','route','reveal','motion','popup']);
  assert.equal(c.siteReady,true);
 }
 await startupTest('home');await startupTest('admin/appointments');
+// Localized motion: a new slide retains the old photo until the wipe ends;
+ // rapid clicks and reduced-motion mode never leave stale layers behind.
+const heroLayerCode=app.slice(app.indexOf('function updateHeroLayers('),app.indexOf('// Keep the previously decoded photo'));
+function motionLayerTest(){
+ const layers=Array.from({length:4},(_,i)=>{
+  const classes=new Set(i===0?['chosen']:[]);
+  return {classes,classList:{add:k=>classes.add(k),remove:(...ks)=>ks.forEach(k=>classes.delete(k)),toggle:(k,on)=>on?classes.add(k):classes.delete(k)},style:{setProperty:()=>{}}};
+ });
+ let cleanup=null,allowed=true;
+ const c={siteReady:true,motionAllowed:()=>allowed,heroMotionTimer:null,$$:()=>layers,settings:{heroImages:{}},features:layers.map((_,i)=>({photo:'image-'+i})),placement:(_k,_local,fallback)=>fallback,clearTimeout:()=>{cleanup=null},setTimeout:fn=>{cleanup=fn;return 1},restartAnimation:(el,k)=>el.classList.add(k)};
+ const run=(next,previous,animate=true)=>runInNewContext(heroLayerCode+'updateHeroLayers('+next+','+previous+','+animate+');',c);
+ run(1,0);
+ assert(layers[0].classes.has('motion-outgoing'));assert(layers[1].classes.has('chosen'));assert(layers[1].classes.has('motion-incoming'));
+ run(3,1);
+ assert(!layers[0].classes.has('motion-outgoing'));assert(layers[1].classes.has('motion-outgoing'));assert(layers[3].classes.has('motion-incoming'));
+ cleanup();assert.equal(layers.filter(l=>l.classes.has('chosen')).length,1);assert(layers.every(l=>!l.classes.has('motion-outgoing')&&!l.classes.has('motion-incoming')));
+ allowed=false;run(0,3);assert(layers[0].classes.has('chosen'));assert.equal(cleanup,null);
+}
+motionLayerTest();
+console.log('Passed layered hero transitions, rapid selection and reduced-motion behavior.');
 const schedulerCode=app.slice(app.indexOf('function scheduleBookingPopup(){'),app.indexOf("bookingName.addEventListener('input'"));
 function popupTest(routeView='home',enabled=true,delay=3){
  let scheduled,scheduledDelay,opened=0;

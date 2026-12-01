@@ -182,3 +182,130 @@ html[data-site-booting] *,html[data-site-booting] *::before,html[data-site-booti
 .procedure-card.static-card{animation:none}
 /* Respect reduced motion and preserve keyboard focus. */
 :focus-visible{outline:2px solid #a23a63;outline-offset:4px}
+
+/* Editorial motion system — a stable document, with purposeful local motion.
+   No whole-page opacity resets, no motion dependency, no admin transitions. */
+@media (prefers-reduced-motion:no-preference){
+ :root{--motion-ease:cubic-bezier(.22,1,.36,1);--motion-spring:cubic-bezier(.18,.85,.3,1.08)}
+ @keyframes editorialText{from{opacity:0;translate:0 26px;clip-path:inset(0 -12% 100% -12%)}to{opacity:1;translate:0 0;clip-path:inset(-30% -12% -35% -12%)}}
+ @keyframes editorialRise{from{opacity:0;translate:0 22px}to{opacity:1;translate:0 0}}
+ @keyframes editorialWipe{from{clip-path:inset(0 0 0 100%)}to{clip-path:inset(0)}}
+ @keyframes editorialPhoto{from{scale:1.09}to{scale:1}}
+ @keyframes editorialLine{from{scale:0 1}to{scale:1 1}}
+ @keyframes editorialSlide{from{clip-path:inset(0 var(--wipe-right,0%) 0 var(--wipe-left,100%));scale:1.075}to{clip-path:inset(0);scale:1}}
+ @keyframes editorialCard{from{opacity:0;translate:0 23px;clip-path:inset(12% 0 0)}to{opacity:1;translate:0 0;clip-path:inset(0 -1% -1%)}}
+ @keyframes editorialCurated{from{opacity:0;translate:var(--motion-x,28px) 0;clip-path:inset(0 0 0 14%)}to{opacity:1;translate:0 0;clip-path:inset(0)}}
+ @keyframes editorialSurface{from{opacity:0;translate:0 12px;scale:.975}to{opacity:1;translate:0 0;scale:1}}
+ @keyframes editorialBackdrop{from{background:#260b1800}to{background:#260b18ba}}
+ @keyframes editorialPhotoOut{from{clip-path:inset(0)}to{clip-path:inset(0 var(--old-wipe-right,100%) 0 var(--old-wipe-left,0%))}}
+ .journey-photo-frame{position:relative}
+ .hero-inset .inset-label{z-index:3}
+ .hero-inset img.motion-old-photo,.journey-photo-frame img.motion-old-photo{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;animation:editorialPhotoOut .95s var(--motion-ease) both}
+ .hero-inset img.motion-new-photo,.journey-photo-frame img.motion-new-photo{animation:editorialPhoto 1s var(--motion-ease) both}
+ @keyframes editorialFromBelow{from{clip-path:inset(100% 0 0)}to{clip-path:inset(0)}}
+ /* One cinematic entrance after the real content is ready. */
+ .motion-header-intro .brand,.motion-header-intro .nav,.motion-header-intro .header-cta{animation:editorialRise .65s var(--motion-ease) both}
+ .motion-header-intro .nav{animation-delay:.08s}
+ .motion-header-intro .header-cta{animation-delay:.16s}
+ .hero.motion-intro .hero-portrait{animation:editorialWipe 1.15s var(--motion-ease) both}
+ .hero.motion-intro .hero-image.chosen:not(.motion-incoming){animation:editorialPhoto 1.5s var(--motion-ease) both}
+ .hero.motion-intro .hero-copy>.eyebrow{animation:editorialRise .65s .06s var(--motion-ease) both}
+ .hero.motion-intro h1>*{animation:editorialText 1s .14s var(--motion-ease) both}
+ .hero.motion-intro h1>*:nth-child(2){animation-delay:.27s}
+ .hero.motion-intro h1>*:nth-child(3){animation-delay:.4s}
+ .hero.motion-intro h1>*:nth-child(n+4){animation-delay:.48s}
+ .hero.motion-intro .small-line{transform-origin:left;animation:editorialLine .75s .4s var(--motion-ease) both}
+ .hero.motion-intro #heroCopy{animation:editorialRise .7s .52s var(--motion-ease) both}
+ .hero.motion-intro .hero-copy>.button{animation:editorialRise .7s .65s var(--motion-ease) both}
+ .hero.motion-intro .hero-inset:not(.feature-change){animation:editorialSurface .95s .36s var(--motion-ease) both}
+ .hero.motion-intro .hero-clinical{animation:editorialFromBelow .95s .16s var(--motion-ease) both}
+ .hero.motion-intro .procedure-index>p,.hero.motion-intro .procedure-index>h2{animation:editorialRise .8s .14s var(--motion-ease) both}
+ .hero.motion-intro .index-list{animation:editorialRise .85s .3s var(--motion-ease) both}
+ .hero.motion-intro .index-feature:not(.feature-change){animation:editorialRise .85s .48s var(--motion-ease) both}
+ .hero.motion-intro .hero-feature-tag{animation:editorialRise .75s .5s var(--motion-ease) both}
+ /* In-place picture wipes. The old slide stays solid beneath the incoming one. */
+ .hero-image{transition:transform 1.1s var(--motion-ease);will-change:auto;z-index:0}
+ .hero-image.chosen{z-index:1;will-change:transform}
+ .hero-image.motion-outgoing{opacity:1;z-index:1;transform:scale(1.04) translate(var(--mx),var(--my))}
+ .hero-image.motion-incoming{opacity:1;z-index:2;animation:editorialSlide 1.08s var(--motion-ease) both;will-change:clip-path,scale}
+ .hero-inset.feature-change{animation:none}
+ .hero-inset.feature-change .inset-label{animation:editorialRise .55s .16s var(--motion-ease) both}
+ .index-feature.feature-change{animation:none}
+ .index-feature.feature-change>*{animation:editorialRise .65s var(--motion-ease) both}
+ .index-feature.feature-change>h3{animation-delay:.08s}
+ .index-feature.feature-change>.text-link{animation-delay:.14s}
+ #featureNumber.feature-change{display:inline-block;animation:editorialRise .55s var(--motion-ease) both}
+ /* Animated active indicator, including touch-friendly wrapping layouts. */
+ .index-list,.filters{position:relative;isolation:isolate}
+ .detail-tabs{isolation:isolate}
+ .motion-selection::before{content:"";position:absolute;z-index:-1;pointer-events:none;left:0;top:0;width:var(--selection-w);height:var(--selection-h);background:var(--wine);transform:translate(var(--selection-x),var(--selection-y));transition:transform .62s var(--motion-ease),width .62s var(--motion-ease),height .62s var(--motion-ease);border-radius:inherit}
+ .filters.motion-selection::before,.detail-tabs.motion-selection::before{border-radius:100px}
+ .index-list.motion-selection .index-row.chosen,.filters.motion-selection button.selected,.detail-tabs.motion-selection button.selected{background:transparent}
+ .index-list.motion-selection .index-row:not(.chosen):hover{background:#ffffff33}
+ .index-list .index-row,.filters button,.detail-tabs button{transition:color .3s,background .3s,padding .45s var(--motion-ease)}
+ /* Scroll choreography; visible content on the first frame stays visible. */
+ .motion-reveal.ready:not(.visible){opacity:0;transform:translateY(35px)}
+ .motion-reveal.ready.visible{opacity:1;transform:none;transition:opacity .85s var(--motion-ease),transform 1s var(--motion-ease);transition-delay:var(--reveal-delay,0s)}
+ .motion-reveal.ready:focus-within{opacity:1;transform:none;transition:none}
+ .motion-reveal.ready.visible:not(.curated-card):not(.procedure-card):not(.related-grid>a)>h2,
+ .motion-reveal.ready.visible .section-head h2{animation:editorialText .95s var(--motion-ease) both}
+ .motion-reveal.ready.visible.doctor-portrait img,.motion-reveal.ready.visible .journey-photo-frame img:not(.motion-old-photo):not(.motion-new-photo){animation:editorialPhoto 1.25s var(--motion-ease) both}
+ .motion-reveal.ready.visible.curated-card img,.motion-reveal.ready.visible.procedure-card .card-image img,.motion-reveal.ready.visible.related-grid>a img{animation:editorialPhoto 1.05s var(--reveal-delay,0s) var(--motion-ease) both}
+ .curated-card.motion-curated-in{animation:editorialCurated .8s var(--motion-delay,0s) var(--motion-ease) both}
+ .curated-card.motion-curated-in img{animation:editorialPhoto 1s var(--motion-delay,0s) var(--motion-ease) both}
+ .procedure-card:not(.static-card){animation-name:editorialCard;animation-duration:.72s;animation-timing-function:var(--motion-ease);animation-fill-mode:both}
+ .procedure-card:not(.static-card) .card-image img{animation:editorialPhoto .95s var(--motion-ease) both}
+ .journey-description.feature-change{animation:editorialRise .65s var(--motion-ease) both}
+ .journey-marker.feature-change{animation:editorialSurface .65s var(--motion-spring) both}
+ .journey-step strong,.journey-step small{transition:transform .5s var(--motion-ease)}
+ .journey-step:hover strong{transform:translateX(5px)}
+ .journey-step.chosen small{transform:rotate(45deg)}
+ /* Procedure page typography, photograph, and tab body use the same language. */
+ .detail-hero.motion-intro>img{animation:editorialWipe 1.1s var(--motion-ease) both}
+ .detail-hero.motion-intro .copy>*{animation:editorialRise .75s var(--motion-ease) both}
+ .detail-hero.motion-intro .copy>h1{animation:editorialText .95s .12s var(--motion-ease) both}
+ .detail-hero.motion-intro .copy>h2{animation-delay:.22s}
+ .detail-hero.motion-intro .copy>.body-copy{animation-delay:.3s}
+ .detail-hero.motion-intro .copy>.button{animation-delay:.4s}
+ .detail-main.page-enter{animation:none}
+ .detail-main.page-enter>*{animation:editorialRise .6s var(--motion-ease) both}
+ .detail-main.page-enter>h2{animation-delay:.06s}
+ .detail-main.page-enter>p{animation-delay:.1s}
+ .detail-main.page-enter>img{animation:editorialFromBelow .8s .1s var(--motion-ease) both}
+ /* Small feedback motions on the surfaces visitors can interact with. */
+ body:not(.admin-mode) .button{position:relative;overflow:hidden;isolation:isolate;transition:transform .4s var(--motion-spring),background .35s,color .35s,box-shadow .35s}
+ body:not(.admin-mode) .button:active{transform:scale(.975)}
+ body:not(.admin-mode) .button::after{content:"";position:absolute;inset:-30% -50%;pointer-events:none;z-index:1;background:linear-gradient(110deg,transparent 38%,#ffffff26 49%,transparent 60%);transform:translateX(-65%);transition:transform .75s var(--motion-ease)}
+ body:not(.admin-mode) .button:hover::after{transform:translateX(65%)}
+ .curated-card img,.procedure-card .card-image img,.hero-inset img,.related-grid img{transition:transform .9s var(--motion-ease)}
+ .curated-card>div,.procedure-card .card-copy,.related-grid a>span{transition:translate .45s var(--motion-ease)}
+ .curated-card::before,.procedure-card .card-image::after{content:"↗";position:absolute;z-index:2;top:12px;right:12px;width:38px;height:38px;border-radius:50%;background:#fffdf8ed;color:var(--wine);font:400 23px/38px Arial,sans-serif;text-align:center;opacity:0;translate:-8px 8px;transition:opacity .3s,translate .45s var(--motion-ease)}
+ .text-link{border-bottom:0;background-image:linear-gradient(currentColor,currentColor);background-position:left bottom;background-size:100% 1px;background-repeat:no-repeat;transition:background-size .45s var(--motion-ease),opacity .25s}
+ .text-link:hover{background-size:55% 1px}
+ .curated-controls button{transition:transform .35s var(--motion-spring),color .3s,background .3s}
+ .curated-controls button:not(:disabled):active{transform:scale(.9)}
+ .faq-list summary{transition:color .3s,padding .45s var(--motion-ease)}
+ .faq-list summary:hover{padding-left:6px}
+ .faq-list details[open] p{animation:editorialRise .45s var(--motion-ease) both}
+ body:not(.admin-mode) dialog[open]{animation:editorialSurface .48s var(--motion-ease) both}
+ body:not(.admin-mode) dialog[open]::backdrop{animation:editorialBackdrop .36s ease both}
+ @media (hover:hover) and (pointer:fine){
+  .curated-card:hover img,.procedure-card:hover .card-image img,.related-grid a:hover img{transform:scale(1.09)}
+  .curated-card:hover>div{translate:0 -7px}
+  .procedure-card:hover .card-copy{translate:0 -3px}
+  .curated-card:hover::before,.curated-card:focus-visible::before,.procedure-card:hover .card-image::after,.procedure-card:focus-visible .card-image::after{opacity:1;translate:0 0}
+  .hero-image.chosen{transform:scale(1.035) translate(var(--mx),var(--my))}
+ }
+ @supports (interpolate-size:allow-keywords){
+  .faq-list details{interpolate-size:allow-keywords}
+  .faq-list details::details-content{block-size:0;overflow:hidden;transition:block-size .5s var(--motion-ease),content-visibility .5s allow-discrete}
+  .faq-list details[open]::details-content{block-size:auto}
+  .faq-list details[open] p{animation:none}
+ }
+}
+@media (prefers-reduced-motion:reduce){
+ .motion-reveal.ready{opacity:1!important;transform:none!important}
+ .motion-old-photo{display:none!important}
+ .hero-image.motion-outgoing{opacity:0}
+ .hero-image.chosen{opacity:1;clip-path:none!important}
+}

@@ -42,42 +42,97 @@ function restartAnimation(el,className){el.classList.remove(className);void el.o
 function setHeading(){const h=$('#heroTitle');h.replaceChildren();String(settings.title).split('\n').slice(0,5).forEach((line,i)=>{const child=document.createElement(i===1?'em':'span');if(i===2)child.className='wine';child.textContent=line;h.append(child)});$('#heroCopy').textContent=settings.copy}
 function startTimer(){clearTimeout(timer);if(siteReady&&!paused&&!document.hidden&&routeView==='home')timer=setTimeout(()=>showSlide((activeSlide+1)%features.length),settings.interval*1000)}
 function renderPause(){const b=$('#pauseCarousel');b.textContent=paused?'▷':'Ⅱ';b.setAttribute('aria-label',paused?'Play slideshow':'Pause slideshow');b.title=b.getAttribute('aria-label');$('.hero-feature-tag').classList.toggle('paused',paused)}
+const motionQuery=matchMedia('(prefers-reduced-motion: reduce)');
+const motionAllowed=()=>!motionQuery.matches;
+let heroMotionTimer,curatedDirection=1;
+function updateHeroLayers(i,previous,animate){
+ clearTimeout(heroMotionTimer);
+ const layers=$$('.hero-image'),moving=animate&&siteReady&&motionAllowed()&&i!==previous;
+ layers.forEach((el,j)=>{
+  el.classList.remove('motion-incoming','motion-outgoing');
+  el.classList.toggle('chosen',i===j);
+  el.style.setProperty('--photo','url(assets/'+placement('hero|'+j+'|photo',settings.heroImages[j]?.photo,features[j].photo)+')');
+ });
+ if(moving){
+  layers[previous].classList.add('motion-outgoing');
+  layers[i].style.setProperty('--wipe-left',i>previous?'100%':'0%');
+  layers[i].style.setProperty('--wipe-right',i>previous?'0%':'100%');
+  restartAnimation(layers[i],'motion-incoming');
+  heroMotionTimer=setTimeout(()=>layers.forEach(el=>el.classList.remove('motion-incoming','motion-outgoing')),1150);
+ }
+}
+// Keep the previously decoded photo visible while a new one loads. The
+// request ticket also makes rapid specialty/stage clicks last-choice-wins.
+const editorialImageTickets=new WeakMap();
+function swapEditorialImage(img,src,alt,animate,direction=1){
+ const ticket={};editorialImageTickets.set(img,ticket);
+ const frame=img.parentElement;
+ frame.querySelector('.motion-old-photo')?.remove();img.classList.remove('motion-new-photo');
+ if(!animate||!siteReady||!motionAllowed()||img.getAttribute('src')===src){
+  img.src=src;img.alt=alt;return;
+ }
+ const next=new Image();
+ next.src=src;
+ const commit=()=>{
+  if(editorialImageTickets.get(img)!==ticket)return;
+  const old=img.cloneNode(false);old.removeAttribute('id');old.alt='';old.setAttribute('aria-hidden','true');old.className='motion-old-photo';old.style.setProperty('--old-wipe-left',direction>0?'0%':'100%');old.style.setProperty('--old-wipe-right',direction>0?'100%':'0%');
+  img.after(old);img.src=src;img.alt=alt;restartAnimation(img,'motion-new-photo');
+  setTimeout(()=>{old.remove();if(editorialImageTickets.get(img)===ticket)img.classList.remove('motion-new-photo')},1050);
+ };
+ next.decode().then(commit,()=>{if(editorialImageTickets.get(img)===ticket){img.src=src;img.alt=alt}});
+}
+function moveSelection(container,selected){
+ const list=$(container),choice=list?.querySelector(selected);
+ if(!choice||!choice.offsetWidth||!motionAllowed())return;
+ list.style.setProperty('--selection-x',choice.offsetLeft+'px');
+ list.style.setProperty('--selection-y',choice.offsetTop+'px');
+ list.style.setProperty('--selection-w',choice.offsetWidth+'px');
+ list.style.setProperty('--selection-h',choice.offsetHeight+'px');
+ list.classList.add('motion-selection');
+}
+function refreshSelections(){
+ moveSelection('.index-list','.chosen');
+ moveSelection('.filters','.selected');
+ moveSelection('.detail-tabs','.selected');
+}
+window.addEventListener('resize',refreshSelections,{passive:true});
 function showSlide(i,animate=true){
- activeSlide=i;const f=features[i];const p=getProcedure(f.id);
- $$('.hero-image').forEach((el,j)=>{el.classList.toggle('chosen',i===j);el.style.setProperty('--photo','url(assets/'+placement('hero|'+j+'|photo',settings.heroImages[j]?.photo,features[j].photo)+')')});
+ const previous=activeSlide;activeSlide=i;const f=features[i];const p=getProcedure(f.id);
+ updateHeroLayers(i,previous,animate);
  $$('.index-row').forEach((el,j)=>{el.classList.toggle('chosen',i===j);el.setAttribute('aria-pressed',String(i===j))});
- $('#insetPhoto').src='assets/'+placement('hero|'+i+'|inset',settings.heroImages[i]?.inset,f.inset);$('#insetPhoto').alt=f.alt;$('#insetTitle').textContent=p.title;$('#insetLink').href='/procedures/'+p.id;$('#insetLink').setAttribute('aria-label','Explore '+p.title);
+ swapEditorialImage($('#insetPhoto'),'assets/'+placement('hero|'+i+'|inset',settings.heroImages[i]?.inset,f.inset),f.alt,animate&&i!==previous,i>previous?1:-1);$('#insetTitle').textContent=p.title;$('#insetLink').href='/procedures/'+p.id;$('#insetLink').setAttribute('aria-label','Explore '+p.title);
  $('#heroEyebrow').textContent='FEATURED / '+f.category.toUpperCase();
  $('#featureTitle').textContent=p.title;$('#featureLink').href='/procedures/'+p.id;
  $('#featureNumber').textContent=String(i+1).padStart(2,'0');
  const progress=$('#featureProgress');progress.style.setProperty('--duration',settings.interval+'s');restartAnimation(progress,'run');
- if(animate){restartAnimation($('.index-feature'),'feature-change');restartAnimation($('.hero-inset'),'feature-change')}
+ if(animate&&i!==previous){restartAnimation($('.index-feature'),'feature-change');restartAnimation($('.hero-inset'),'feature-change');restartAnimation($('#featureNumber'),'feature-change')}
+ moveSelection('.index-list','.chosen');
  renderPause();startTimer();
 }
 $$('.index-row').forEach(b=>b.addEventListener('click',()=>{paused=true;showSlide(Number(b.dataset.feature));}));
 $('#pauseCarousel').onclick=()=>{paused=!paused;renderPause();if(!paused)restartAnimation($('#featureProgress'),'run');startTimer()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else startTimer()});
-if(matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)').matches){const box=$('.hero-main'),photo=$('#heroPortrait');box.addEventListener('pointermove',e=>{const r=box.getBoundingClientRect();photo.style.setProperty('--mx',((e.clientX-r.left)/r.width-.5)*-10+'px');photo.style.setProperty('--my',((e.clientY-r.top)/r.height-.5)*-8+'px')});box.addEventListener('pointerleave',()=>{photo.style.setProperty('--mx','0px');photo.style.setProperty('--my','0px')})}
+if(matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)').matches){const box=$('.hero-main'),photo=$('#heroPortrait');box.addEventListener('pointermove',e=>{const r=box.getBoundingClientRect();photo.style.setProperty('--mx',((e.clientX-r.left)/r.width-.5)*-20+'px');photo.style.setProperty('--my',((e.clientY-r.top)/r.height-.5)*-14+'px')});box.addEventListener('pointerleave',()=>{photo.style.setProperty('--mx','0px');photo.style.setProperty('--my','0px')})}
 const curatedIds=[['rhinoplasty','face-neck-lift','liposuction'],['scar-revision','burns-reconstruction','hair-transplant'],['tummy-tuck','eyelid-surgery','fat-grafting']];
 function renderCurated(animate=true){
- const group=curatedIds[curatedPage];$('#curatedTrack').innerHTML=group.map((id,i)=>{const p=getProcedure(id);return '<a class="curated-card" style="'+(animate?'animation:cardIn .5s var(--ease) '+i*.055+'s both':'')+'" href="/procedures/'+p.id+'" aria-label="Explore '+esc(p.title)+'"><img src="assets/'+p.image+'" alt="" loading="eager"><div><span class="eyebrow">'+esc(p.category)+'</span><h3>'+esc(p.title)+'</h3></div></a>'}).join('');$('#curatedIndex').textContent=String(curatedPage+1).padStart(2,'0')+' / 03';$('#curatedPrev').disabled=curatedPage===0;$('#curatedNext').disabled=curatedPage===curatedIds.length-1;
+ const group=curatedIds[curatedPage];$('#curatedTrack').innerHTML=group.map((id,i)=>{const p=getProcedure(id);return '<a class="curated-card'+(animate?' motion-curated-in':'')+'" style="--motion-delay:'+i*.085+'s;--motion-x:'+(curatedDirection*28)+'px" href="/procedures/'+p.id+'" aria-label="Explore '+esc(p.title)+'"><img src="assets/'+p.image+'" alt="" loading="eager"><div><span class="eyebrow">'+esc(p.category)+'</span><h3>'+esc(p.title)+'</h3></div></a>'}).join('');$('#curatedIndex').textContent=String(curatedPage+1).padStart(2,'0')+' / 03';$('#curatedPrev').disabled=curatedPage===0;$('#curatedNext').disabled=curatedPage===curatedIds.length-1;
 }
-$('#curatedPrev').onclick=()=>{if(curatedPage>0){curatedPage--;renderCurated()}};$('#curatedNext').onclick=()=>{if(curatedPage<curatedIds.length-1){curatedPage++;renderCurated()}};
-function selectCategory(c){category=c;showAll=false;$$('[data-category]').forEach(b=>{const yes=b.dataset.category===c;b.classList.toggle('selected',yes);b.setAttribute('aria-pressed',String(yes))});renderGrid()}
+$('#curatedPrev').onclick=()=>{if(curatedPage>0){curatedDirection=-1;curatedPage--;renderCurated()}};$('#curatedNext').onclick=()=>{if(curatedPage<curatedIds.length-1){curatedDirection=1;curatedPage++;renderCurated()}};
+function selectCategory(c){category=c;showAll=false;$$('[data-category]').forEach(b=>{const yes=b.dataset.category===c;b.classList.toggle('selected',yes);b.setAttribute('aria-pressed',String(yes))});moveSelection('.filters','.selected');renderGrid()}
 function renderGrid(animate=true){
  const query=$('#procedureSearch').value.trim().toLowerCase();
  const all=procedures.filter(p=>(category==='All'||p.category===category)&&(!query||[p.title,p.category,p.subtitle,p.description].some(v=>v.toLowerCase().includes(query))));
  const visible=category==='All'&&!showAll&&!query?all.slice(0,6):all;
  $('#resultCount').textContent=visible.length===all.length?all.length+' procedure'+(all.length!==1?'s':''):'Showing '+visible.length+' of '+all.length+' procedures';
  const grid=$('#procedureGrid');
- grid.innerHTML=visible.length?visible.map((p,i)=>'<a class="procedure-card'+(animate?'':' static-card')+'" style="animation-delay:'+Math.min(i,6)*.045+'s" href="/procedures/'+p.id+'" aria-label="Explore '+esc(p.title)+'"><div class="card-image"><img src="assets/'+p.image+'" alt="" loading="lazy"><span class="image-chip">'+esc(p.category)+'</span></div><div class="card-copy"><h3>'+esc(p.title)+'</h3><p>'+esc(p.subtitle)+'</p><span class="text-link">View procedure</span></div></a>').join(''):'<div class="empty-results"><h3>No matching procedures</h3><p>Try a different search or clear the filters.</p><button class="button outline" id="clearSearch">Clear search</button></div>';
+ grid.innerHTML=visible.length?visible.map((p,i)=>'<a class="procedure-card'+(animate?'':' static-card')+'" style="animation-delay:'+Math.min(i,6)*.065+'s" href="/procedures/'+p.id+'" aria-label="Explore '+esc(p.title)+'"><div class="card-image"><img src="assets/'+p.image+'" alt="" loading="lazy"><span class="image-chip">'+esc(p.category)+'</span></div><div class="card-copy"><h3>'+esc(p.title)+'</h3><p>'+esc(p.subtitle)+'</p><span class="text-link">View procedure</span></div></a>').join(''):'<div class="empty-results"><h3>No matching procedures</h3><p>Try a different search or clear the filters.</p><button class="button outline" id="clearSearch">Clear search</button></div>';
  $('#catalogueBtn').hidden=!!query||(category==='All'&&all.length<=6);$('#catalogueBtn').textContent=category==='All'?(showAll?'Show featured procedures':'View all procedures'):'View all procedures';
  if($('#clearSearch'))$('#clearSearch').onclick=()=>{$('#procedureSearch').value='';selectCategory('All')};
 }
 $$('[data-category]').forEach(b=>b.onclick=()=>selectCategory(b.dataset.category));
 $('#procedureSearch').addEventListener('input',renderGrid);
 $('#catalogueBtn').onclick=()=>{if(category!=='All'){selectCategory('All');showAll=true}else showAll=!showAll;renderGrid()};
-function selectStep(i){selectedStep=i;const stage=journeyStages[i];$$('.journey-step').forEach((b,j)=>{b.classList.toggle('chosen',i===j);b.setAttribute('aria-pressed',String(i===j))});$('#journeyDescription').textContent=stage.text;restartAnimation($('#journeyDescription'),'feature-change');$('#journeyPhoto').src='assets/'+placement('journey|'+i,null,stage.photo);$('#journeyPhoto').alt=stage.alt;$('#journeyMarker').textContent=String(i+1).padStart(2,'0');restartAnimation($('#journeyPhoto'),'feature-change')}
+function selectStep(i){if(i===selectedStep)return;const previous=selectedStep;selectedStep=i;const stage=journeyStages[i];$$('.journey-step').forEach((b,j)=>{b.classList.toggle('chosen',i===j);b.setAttribute('aria-pressed',String(i===j))});$('#journeyDescription').textContent=stage.text;restartAnimation($('#journeyDescription'),'feature-change');swapEditorialImage($('#journeyPhoto'),'assets/'+placement('journey|'+i,null,stage.photo),stage.alt,true,i>previous?1:-1);$('#journeyMarker').textContent=String(i+1).padStart(2,'0');restartAnimation($('#journeyMarker'),'feature-change')}
 $$('.journey-step').forEach(b=>b.onclick=()=>selectStep(Number(b.dataset.step)));
 function renderFAQs(){
  const list=$('#faqs .faq-list');list.innerHTML=settings.faqs.map(f=>'<details><summary>'+esc(f.q)+'</summary><p>'+esc(f.a)+'</p></details>').join('');
@@ -97,7 +152,7 @@ function detailContent(p,index){
  const faq=index===4?'<div class="faq-list detail-questions"><details><summary>Is this procedure suitable for me?</summary><p>Suitability depends on your medical history, anatomy, concerns and expectations. Your surgeon will explain possible options and alternatives.</p></details><details><summary>How long does recovery take?</summary><p>Recovery is individual. Discuss the expected timeframe and restrictions specific to your treatment with your surgical team.</p></details></div>':'';
  return '<p class="eyebrow">'+esc(p.category.toUpperCase())+' / '+esc(tabNames[index].toUpperCase())+'</p><h2>'+esc(tabTitles[index])+'</h2><p>'+esc(copy[index])+'</p>'+faq+'<img src="assets/'+(index===1?placement('journey|0',null,'clinical-consultation.webp'):index===3?placement('journey|2',null,'clinical-follow-up.webp'):p.image)+'" alt="Illustrative procedure and clinical imagery">';
 }
-function selectDetailTab(index){$$('.detail-tabs button').forEach((b,i)=>{b.classList.toggle('selected',index===i);b.setAttribute('aria-selected',String(index===i));b.tabIndex=index===i?0:-1});const main=$('#detailMain');main.innerHTML=detailContent(activeProcedure,index);restartAnimation(main,'page-enter')}
+function selectDetailTab(index){$$('.detail-tabs button').forEach((b,i)=>{b.classList.toggle('selected',index===i);b.setAttribute('aria-selected',String(index===i));b.tabIndex=index===i?0:-1});const main=$('#detailMain');main.innerHTML=detailContent(activeProcedure,index);restartAnimation(main,'page-enter');moveSelection('.detail-tabs','.selected')}
 function renderDetail(p,animate=true){
  activeProcedure=p;
  const related=procedures.filter(r=>r.category===p.category&&r.id!==p.id).slice(0,3);
@@ -107,7 +162,7 @@ function renderDetail(p,animate=true){
 }
 function applySharedImages({animate=siteReady,detail=true}={}){
  applyEdits();renderCurated(animate);renderGrid(animate);showSlide(activeSlide,false);
- $('#journeyPhoto').src=mediaUrl(placement('journey|'+selectedStep,null,journeyStages[selectedStep].photo));
+ swapEditorialImage($('#journeyPhoto'),mediaUrl(placement('journey|'+selectedStep,null,journeyStages[selectedStep].photo)),journeyStages[selectedStep].alt,false);
  const theatre=$('.hero-clinical img'),doctor=$('.doctor-portrait img');
  if(theatre){theatre.src=mediaUrl(placement('section|theatre',null,'clinical-theatre.webp'));if(siteMedia.placements['section|theatre'])theatre.alt='Surgical care image'}
  if(doctor){doctor.src=mediaUrl(placement('section|doctor',null,'doctor.webp'));doctor.alt='Dr. Samik Sharma'}
@@ -137,7 +192,8 @@ function route({initial=false}={}){
  const tag=currentRouteTag();
  const detail=tag.startsWith('procedure/')?getProcedure(tag.split('/')[1]):null;const admin=tag==='admin'||tag.startsWith('admin/');const next=detail?'detail':admin?'admin':'home';const was=routeView;routeView=next;if(was==='admin'&&next!=='admin')publicEnteredAt=performance.now();document.body.classList.toggle('admin-mode',admin);document.querySelector('meta[name=robots]').content=admin?'noindex,nofollow':document.querySelector('meta[name=robots]').dataset.publicRobots||'noindex,nofollow';
  $('#homeView').hidden=next!=='home';$('#detailView').hidden=next!=='detail';$('#adminView').hidden=next!=='admin';$('.nav').classList.remove('open');$('.menu-toggle').setAttribute('aria-expanded','false');
- if(detail){clearTimeout(timer);renderDetail(detail,!initial);window.scrollTo({top:0,behavior:'instant'})}else if(admin){clearTimeout(timer);clearTimeout(bookingAutoTimer);bookingAutoTimer=null;if(dialog.open)dialog.close();activeProcedure=null;document.title='Administration | Dr. Samik Sharma';const section=tag.split('/')[1]||'overview';if(!initial&&adminSession?.authenticated&&['overview','appointments'].includes(section)&&section!==activeAdminPage)appointmentState='idle';renderAdminWorkspace(section);window.scrollTo({top:0,behavior:'instant'})}else{activeProcedure=null;document.title='Dr. Samik Sharma | Plastic & Aesthetic Surgeon in Mohali';if(was!=='home'&&!initial){showSlide(settings.feature,false)}else startTimer();requestAnimationFrame(()=>{if(tag==='home'||tag.startsWith('procedure/'))window.scrollTo({top:0,behavior:!initial&&was==='home'?'smooth':'instant'});else document.getElementById(tag)?.scrollIntoView({behavior:!initial&&was==='home'?'smooth':'instant',block:'start'})})}
+ if(detail){clearTimeout(timer);renderDetail(detail,!initial);window.scrollTo({top:0,behavior:'instant'})}else if(admin){clearTimeout(timer);clearTimeout(bookingAutoTimer);bookingAutoTimer=null;if(dialog.open)dialog.close();activeProcedure=null;document.title='Administration | Dr. Samik Sharma';const section=tag.split('/')[1]||'overview';if(!initial&&adminSession?.authenticated&&['overview','appointments'].includes(section)&&section!==activeAdminPage)appointmentState='idle';renderAdminWorkspace(section);window.scrollTo({top:0,behavior:'instant'})}else{activeProcedure=null;document.title='Dr. Samik Sharma | Plastic & Aesthetic Surgeon in Mohali';if(was!=='home'&&!initial){showSlide(settings.feature,false)}else startTimer();requestAnimationFrame(()=>{if(tag==='home'||tag.startsWith('procedure/'))window.scrollTo({top:0,behavior:!initial&&was==='home'&&motionAllowed()?'smooth':'instant'});else document.getElementById(tag)?.scrollIntoView({behavior:!initial&&was==='home'&&motionAllowed()?'smooth':'instant',block:'start'})})}
+ if(!initial&&next!=='admin'&&was!==next){initializeReveals();refreshSelections()}
 }
 window.addEventListener('hashchange',route);
 window.addEventListener('scroll',()=>{const top=window.scrollY;$('#header').classList.toggle('scrolled',top>12);const max=document.documentElement.scrollHeight-window.innerHeight;$('.scroll-progress').style.width=(max>0?Math.min(100,top/max*100):0)+'%'},{passive:true});
@@ -199,12 +255,33 @@ $('#privacyLink').onclick=e=>{e.preventDefault();$('#privacyDialog').showModal()
 $('#bookingPrivacy').onclick=e=>{e.preventDefault();$('#privacyDialog').showModal();};
 $('#currentYear').textContent=String(new Date().getFullYear());
 function initializeReveals(){
- const observer=new IntersectionObserver(entries=>entries.forEach(({target,isIntersecting})=>{if(isIntersecting){target.classList.add('visible');observer.unobserve(target)}}),{threshold:.1});
- $$('.reveal').forEach(el=>{
+ if(!motionAllowed()||!('IntersectionObserver' in window)||routeView==='admin')return;
+ const observer=new IntersectionObserver(entries=>entries.forEach(({target,isIntersecting})=>{
+  if(isIntersecting){target.classList.add('visible');observer.unobserve(target)}
+ }),{threshold:.08,rootMargin:'0px 0px -24px 0px'});
+ const scope=routeView==='home'?$('#homeView'):$('#detailView');
+ const nodes=scope.querySelectorAll('.reveal,.curated-card,.procedure-card.static-card,.detail-main,.consult-box,.related-grid>a,.detail-body .faq-list');
+ nodes.forEach(el=>{
   const rect=el.getBoundingClientRect();
-  if(rect.height>0&&rect.top<window.innerHeight&&rect.bottom>0)el.classList.add('visible');
+  if(rect.height<=0||el.classList.contains('motion-reveal'))return;
+  el.classList.add('motion-reveal');
+  if(el.matches('.curated-card,.procedure-card,.related-grid>a')){
+   const siblings=Array.from(el.parentElement.children);
+   el.style.setProperty('--reveal-delay',Math.min(siblings.indexOf(el)%3,2)*.105+'s');
+  }
+  if(rect.top<window.innerHeight&&rect.bottom>0)el.classList.add('visible');
   else{el.classList.add('ready');observer.observe(el);}
  });
+}
+function startEditorialMotion(){
+ if(!motionAllowed()||routeView==='admin')return;
+ refreshSelections();
+ document.fonts?.ready.then(refreshSelections);
+ const hero=routeView==='home'?(currentRouteTag()==='home'?$('.hero'):null):$('.detail-hero');
+ if(!hero)return;
+ hero.classList.add('motion-intro');
+ $('#header').classList.add('motion-header-intro');
+ setTimeout(()=>{hero.classList.remove('motion-intro');$('#header').classList.remove('motion-header-intro')},1650);
 }
 async function initializeSite(){
  const tag=currentRouteTag(),initialAdmin=tag==='admin'||tag.startsWith('admin/');
@@ -232,7 +309,7 @@ async function initializeSite(){
   siteReady=true;
   document.documentElement.removeAttribute('data-site-booting');
   if(typeof startupFailsafe!=='undefined')clearTimeout(startupFailsafe);
-  startTimer();scheduleBookingPopup();
+  startEditorialMotion();startTimer();scheduleBookingPopup();
  }
 }
 initializeSite();
