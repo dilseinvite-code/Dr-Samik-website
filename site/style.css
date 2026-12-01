@@ -513,3 +513,33 @@ html[data-site-booting] *,html[data-site-booting] *::before,html[data-site-booti
 @media(max-width:900px) and (orientation:landscape){
  .content-width{width:calc(100% - max(var(--mobile-gutter),env(safe-area-inset-left,0px)) - max(var(--mobile-gutter),env(safe-area-inset-right,0px)))}
 }
+
+/* Floating direct chat — available throughout public pages, away from booking controls. */
+.floating-whatsapp{
+ position:fixed;right:max(22px,env(safe-area-inset-right,0px));bottom:max(22px,env(safe-area-inset-bottom,0px));z-index:24;
+ display:grid;place-items:center;width:60px;height:60px;border:2px solid #fff;border-radius:50%;
+ color:#fff;background:#15834e;box-shadow:0 6px 22px #123e3240;isolation:isolate;
+ transition:background .2s ease,box-shadow .25s ease,transform .25s var(--motion-ease);
+}
+.floating-whatsapp svg{width:33px;height:33px;display:block}
+.floating-whatsapp-label{
+ position:absolute;right:calc(100% + 10px);top:50%;transform:translate(6px,-50%);opacity:0;visibility:hidden;pointer-events:none;
+ padding:10px 14px;border-radius:100px;background:#fff;color:#274137;font-size:13px;font-weight:600;white-space:nowrap;
+ box-shadow:0 4px 20px #1b302820;transition:transform .22s ease,opacity .22s ease,visibility .22s ease;
+}
+.floating-whatsapp:focus-visible{outline:3px solid var(--wine);outline-offset:4px}
+.floating-whatsapp:active{transform:scale(.94)}
+.floating-whatsapp:focus-visible .floating-whatsapp-label{opacity:1;visibility:visible;transform:translate(0,-50%)}
+body.admin-mode .floating-whatsapp,body:has(dialog[open]) .floating-whatsapp{display:none}
+@media(hover:hover) and (pointer:fine){
+ .floating-whatsapp:hover{background:#106e42;transform:translateY(-3px);box-shadow:0 9px 25px #123e3252}
+ .floating-whatsapp:hover .floating-whatsapp-label{opacity:1;visibility:visible;transform:translate(0,-50%)}
+}
+@media(max-width:900px){
+ .floating-whatsapp{width:54px;height:54px;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(var(--mobile-bottom-h) + 12px)}
+ .floating-whatsapp svg{width:29px;height:29px}
+}
+@media(prefers-reduced-motion:reduce){
+ .floating-whatsapp,.floating-whatsapp-label{transition:none!important;animation:none!important}
+ .floating-whatsapp:hover,.floating-whatsapp:active{transform:none}
+}

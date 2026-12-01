@@ -112,6 +112,17 @@ const detailHtml=await readFile('vercel-public/procedures/rhinoplasty.html','utf
 assert.ok(detailHtml.includes('<h1>Rhinoplasty</h1>')&&detailHtml.includes('rel="canonical"')&&detailHtml.includes('og:title'));
 assert.equal((await readFile('vercel-public/sitemap.xml','utf8')).split('<loc>').length,13);
 for(const id of ['bookingConsent','bookingAge','bookingConcern','bookingDate'])assert.ok(html.includes(id)&&detailHtml.includes(id));
+// The floating public chat is independent of the booking form and survives static detail builds.
+for(const page of [html,detailHtml]){
+ const chat=page.match(/<a id="floatingWhatsApp"[^>]*>[\s\S]*?<\/a>/)?.[0];
+ assert.ok(chat,'Floating chat missing');
+ assert.match(chat,/href="https:\/\/wa\.me\/919877858039"/);
+ assert.match(chat,/data-clinic-whatsapp/);
+ assert.match(chat,/target="_blank" rel="noopener noreferrer"/);
+ assert.match(chat,/aria-label="Chat on WhatsApp[^"]*"/);
+ assert.ok(page.indexOf(chat)<page.indexOf('<dialog id="bookingDialog"'));
+ assert.ok(!chat.includes('data-book'));
+}
 // Both independent consultation actions are present and the direct chat does not submit form data.
 for(const page of [html,detailHtml]){
  assert.match(page,/<button id="bookingSubmit"[^>]*type="submit">Book Appointment<\/button>/);
@@ -170,6 +181,12 @@ assert.equal(tabScroll.left,320);assert.equal(tabScroll.behavior,'instant');
 const style=await readFile('site/style.css','utf8'),adminStyle=await readFile('site/admin.css','utf8');
 for(const fragment of ['viewport','safe-area-inset-bottom','scroll-snap-type:x mandatory','grid-auto-columns:81%','--mobile-header-h','font-size:16px'])assert.ok((html+style).includes(fragment));
 assert.ok(adminStyle.includes('.ad-table td[data-label]::before'));
+assert.match(style,/\.floating-whatsapp\s*\{[^}]*position:fixed/);
+assert.match(style,/body\.admin-mode \.floating-whatsapp,body:has\(dialog\[open\]\) \.floating-whatsapp\{display:none\}/);
+assert.ok(style.includes('bottom:calc(var(--mobile-bottom-h) + 12px)'));
+assert.ok(app.includes("'[data-clinic-whatsapp]'"));
+console.log('Passed floating WhatsApp chat link, public routes, modal/admin exclusion and mobile spacing.');
+
 console.log('Passed phone navigation, mobile booking viewport, swipeable procedure layout, detail-tab scrolling and private-inbox card labels.');
 // Refresh regression: a slow content or media response must not paint intermediate UI.
 assert.match(html,/<script src="\.\/boot\.js"><\/script>/);
