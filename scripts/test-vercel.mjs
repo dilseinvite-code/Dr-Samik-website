@@ -146,6 +146,31 @@ runInNewContext(adminCode.slice(adminCode.indexOf('function bindAppointments(){'
 const adminDetail=adminFields['#adEnquiryDetail'].innerHTML;
 for(const field of ['Patient age','32','2026-12-05','A brief &lt;example&gt;','+1 202 555 0145'])assert.ok(adminDetail.includes(field));
 console.log('Passed separate appointment request and direct WhatsApp chat controls in both booking modes.');
+// Mobile contract: both published page types use a responsive viewport,
+// the touch navigation is dismissible, and the private inbox keeps labels.
+assert.match(html,/name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/);
+assert.match(html,/aria-controls="mainNavigation"/);
+assert.match(html,/id="mainNavigation"/);
+assert.match(adminCode,/aria-controls="adminNavigation"/);
+assert.match(adminCode,/class="ad-menu-scrim"/);
+const mobileTableContext={appointmentState:'ready',esc:safeEscape,appointmentDate:()=> 'Today',preferredAppointmentDate:()=> 'Tomorrow',statusTag:s=>'<span>'+safeEscape(s)+'</span>'};
+const mobileTableCode=adminCode.slice(adminCode.indexOf('function appointmentTable('),adminCode.indexOf('function overviewMarkup('));
+const mobileRow={id:'test',name:'Sample Patient',phone:'+910000000000',createdAt:0,preferredDate:'2026-12-02',status:'New'};
+const mobileTable=runInNewContext(mobileTableCode+'appointmentTable(rows)',{...mobileTableContext,rows:[mobileRow]});
+for(const label of ['Patient name','Received','Preferred date','Status','Action'])assert.ok(mobileTable.includes('data-label="'+label+'"'));
+assert.match(mobileTable,/data-enquiry-id="test"/);
+const navCode=app.slice(app.indexOf('function setMobileMenu('),app.indexOf("$('.menu-toggle').onclick="));
+const navState={open:false,attributes:{}};
+runInNewContext(navCode+'setMobileMenu(true);setMobileMenu(false)',{$:selector=>selector==='.nav'?{classList:{toggle:(_k,on)=>{navState.open=on}}}:{setAttribute:(k,v)=>{navState.attributes[k]=v}}});
+assert.equal(navState.open,false);assert.equal(navState.attributes['aria-expanded'],'false');assert.equal(navState.attributes['aria-label'],'Open menu');
+const tabCode=app.slice(app.indexOf('function revealSelectedTab()'),app.indexOf('function renderDetail('));
+let tabScroll;
+runInNewContext(tabCode+'revealSelectedTab()',{$:()=>({querySelector:()=>({offsetLeft:420,offsetWidth:120}),scrollWidth:660,clientWidth:320,scrollTo:o=>{tabScroll=o}}),motionAllowed:()=>false});
+assert.equal(tabScroll.left,320);assert.equal(tabScroll.behavior,'instant');
+const style=await readFile('site/style.css','utf8'),adminStyle=await readFile('site/admin.css','utf8');
+for(const fragment of ['viewport','safe-area-inset-bottom','scroll-snap-type:x mandatory','grid-auto-columns:81%','--mobile-header-h','font-size:16px'])assert.ok((html+style).includes(fragment));
+assert.ok(adminStyle.includes('.ad-table td[data-label]::before'));
+console.log('Passed phone navigation, mobile booking viewport, swipeable procedure layout, detail-tab scrolling and private-inbox card labels.');
 // Refresh regression: a slow content or media response must not paint intermediate UI.
 assert.match(html,/<script src="\.\/boot\.js"><\/script>/);
 assert.ok(html.includes('id="startupScreen"'));

@@ -115,7 +115,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeou
 if(matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)').matches){const box=$('.hero-main'),photo=$('#heroPortrait');box.addEventListener('pointermove',e=>{const r=box.getBoundingClientRect();photo.style.setProperty('--mx',((e.clientX-r.left)/r.width-.5)*-20+'px');photo.style.setProperty('--my',((e.clientY-r.top)/r.height-.5)*-14+'px')});box.addEventListener('pointerleave',()=>{photo.style.setProperty('--mx','0px');photo.style.setProperty('--my','0px')})}
 const curatedIds=[['rhinoplasty','face-neck-lift','liposuction'],['scar-revision','burns-reconstruction','hair-transplant'],['tummy-tuck','eyelid-surgery','fat-grafting']];
 function renderCurated(animate=true){
- const group=curatedIds[curatedPage];$('#curatedTrack').innerHTML=group.map((id,i)=>{const p=getProcedure(id);return '<a class="curated-card'+(animate?' motion-curated-in':'')+'" style="--motion-delay:'+i*.085+'s;--motion-x:'+(curatedDirection*28)+'px" href="/procedures/'+p.id+'" aria-label="Explore '+esc(p.title)+'"><img src="assets/'+p.image+'" alt="" loading="eager"><div><span class="eyebrow">'+esc(p.category)+'</span><h3>'+esc(p.title)+'</h3></div></a>'}).join('');$('#curatedIndex').textContent=String(curatedPage+1).padStart(2,'0')+' / 03';$('#curatedPrev').disabled=curatedPage===0;$('#curatedNext').disabled=curatedPage===curatedIds.length-1;
+ const group=curatedIds[curatedPage];$('#curatedTrack').innerHTML=group.map((id,i)=>{const p=getProcedure(id);return '<a class="curated-card'+(animate?' motion-curated-in':'')+'" style="--motion-delay:'+i*.085+'s;--motion-x:'+(curatedDirection*28)+'px" href="/procedures/'+p.id+'" aria-label="Explore '+esc(p.title)+'"><img src="assets/'+p.image+'" alt="" loading="eager"><div><span class="eyebrow">'+esc(p.category)+'</span><h3>'+esc(p.title)+'</h3></div></a>'}).join('');$('#curatedTrack').scrollLeft=0;$('#curatedIndex').textContent=String(curatedPage+1).padStart(2,'0')+' / 03';$('#curatedPrev').disabled=curatedPage===0;$('#curatedNext').disabled=curatedPage===curatedIds.length-1;
 }
 $('#curatedPrev').onclick=()=>{if(curatedPage>0){curatedDirection=-1;curatedPage--;renderCurated()}};$('#curatedNext').onclick=()=>{if(curatedPage<curatedIds.length-1){curatedDirection=1;curatedPage++;renderCurated()}};
 function selectCategory(c){category=c;showAll=false;$$('[data-category]').forEach(b=>{const yes=b.dataset.category===c;b.classList.toggle('selected',yes);b.setAttribute('aria-pressed',String(yes))});moveSelection('.filters','.selected');renderGrid()}
@@ -152,7 +152,8 @@ function detailContent(p,index){
  const faq=index===4?'<div class="faq-list detail-questions"><details><summary>Is this procedure suitable for me?</summary><p>Suitability depends on your medical history, anatomy, concerns and expectations. Your surgeon will explain possible options and alternatives.</p></details><details><summary>How long does recovery take?</summary><p>Recovery is individual. Discuss the expected timeframe and restrictions specific to your treatment with your surgical team.</p></details></div>':'';
  return '<p class="eyebrow">'+esc(p.category.toUpperCase())+' / '+esc(tabNames[index].toUpperCase())+'</p><h2>'+esc(tabTitles[index])+'</h2><p>'+esc(copy[index])+'</p>'+faq+'<img src="assets/'+(index===1?placement('journey|0',null,'clinical-consultation.webp'):index===3?placement('journey|2',null,'clinical-follow-up.webp'):p.image)+'" alt="Illustrative procedure and clinical imagery">';
 }
-function selectDetailTab(index){$$('.detail-tabs button').forEach((b,i)=>{b.classList.toggle('selected',index===i);b.setAttribute('aria-selected',String(index===i));b.tabIndex=index===i?0:-1});const main=$('#detailMain');main.innerHTML=detailContent(activeProcedure,index);restartAnimation(main,'page-enter');moveSelection('.detail-tabs','.selected')}
+function selectDetailTab(index){$$('.detail-tabs button').forEach((b,i)=>{b.classList.toggle('selected',index===i);b.setAttribute('aria-selected',String(index===i));b.tabIndex=index===i?0:-1});const main=$('#detailMain');main.innerHTML=detailContent(activeProcedure,index);restartAnimation(main,'page-enter');moveSelection('.detail-tabs','.selected');revealSelectedTab()}
+function revealSelectedTab(){const tabs=$('.detail-tabs'),selected=tabs?.querySelector('.selected');if(!selected||tabs.scrollWidth<=tabs.clientWidth)return;const target=selected.offsetLeft-(tabs.clientWidth-selected.offsetWidth)/2;tabs.scrollTo({left:Math.max(0,target),behavior:motionAllowed()?'smooth':'instant'})}
 function renderDetail(p,animate=true){
  activeProcedure=p;
  const related=procedures.filter(r=>r.category===p.category&&r.id!==p.id).slice(0,3);
@@ -191,13 +192,23 @@ function route({initial=false}={}){
  if(!siteReady&&!initial)return;
  const tag=currentRouteTag();
  const detail=tag.startsWith('procedure/')?getProcedure(tag.split('/')[1]):null;const admin=tag==='admin'||tag.startsWith('admin/');const next=detail?'detail':admin?'admin':'home';const was=routeView;routeView=next;if(was==='admin'&&next!=='admin')publicEnteredAt=performance.now();document.body.classList.toggle('admin-mode',admin);document.querySelector('meta[name=robots]').content=admin?'noindex,nofollow':document.querySelector('meta[name=robots]').dataset.publicRobots||'noindex,nofollow';
- $('#homeView').hidden=next!=='home';$('#detailView').hidden=next!=='detail';$('#adminView').hidden=next!=='admin';$('.nav').classList.remove('open');$('.menu-toggle').setAttribute('aria-expanded','false');
+ $('#homeView').hidden=next!=='home';$('#detailView').hidden=next!=='detail';$('#adminView').hidden=next!=='admin';setMobileMenu(false);
  if(detail){clearTimeout(timer);renderDetail(detail,!initial);window.scrollTo({top:0,behavior:'instant'})}else if(admin){clearTimeout(timer);clearTimeout(bookingAutoTimer);bookingAutoTimer=null;if(dialog.open)dialog.close();activeProcedure=null;document.title='Administration | Dr. Samik Sharma';const section=tag.split('/')[1]||'overview';if(!initial&&adminSession?.authenticated&&['overview','appointments'].includes(section)&&section!==activeAdminPage)appointmentState='idle';renderAdminWorkspace(section);window.scrollTo({top:0,behavior:'instant'})}else{activeProcedure=null;document.title='Dr. Samik Sharma | Plastic & Aesthetic Surgeon in Mohali';if(was!=='home'&&!initial){showSlide(settings.feature,false)}else startTimer();requestAnimationFrame(()=>{if(tag==='home'||tag.startsWith('procedure/'))window.scrollTo({top:0,behavior:!initial&&was==='home'&&motionAllowed()?'smooth':'instant'});else document.getElementById(tag)?.scrollIntoView({behavior:!initial&&was==='home'&&motionAllowed()?'smooth':'instant',block:'start'})})}
  if(!initial&&next!=='admin'&&was!==next){initializeReveals();refreshSelections()}
 }
 window.addEventListener('hashchange',route);
 window.addEventListener('scroll',()=>{const top=window.scrollY;$('#header').classList.toggle('scrolled',top>12);const max=document.documentElement.scrollHeight-window.innerHeight;$('.scroll-progress').style.width=(max>0?Math.min(100,top/max*100):0)+'%'},{passive:true});
-$('.menu-toggle').onclick=()=>{const open=$('.nav').classList.toggle('open');$('.menu-toggle').setAttribute('aria-expanded',String(open))};
+function setMobileMenu(open){
+ const nav=$('.nav'),button=$('.menu-toggle');nav.classList.toggle('open',open);
+ button.setAttribute('aria-expanded',String(open));button.setAttribute('aria-label',open?'Close menu':'Open menu');
+}
+$('.menu-toggle').onclick=()=>setMobileMenu(!$('.nav').classList.contains('open'));
+document.addEventListener('click',e=>{if($('.nav').classList.contains('open')&&(!e.target.closest('#header')||e.target.closest('.nav a,[data-book]')))setMobileMenu(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('.nav').classList.contains('open')){setMobileMenu(false);$('.menu-toggle').focus({preventScroll:true})}});
+const mobileNavigationQuery=matchMedia('(max-width:900px)');
+const exitMobileMenu=e=>{if(!e.matches)setMobileMenu(false)};
+if(mobileNavigationQuery.addEventListener)mobileNavigationQuery.addEventListener('change',exitMobileMenu);else mobileNavigationQuery.addListener?.(exitMobileMenu);
+
 const dialog=$('#bookingDialog'), bookingForm=$('#bookingForm'), bookingName=$('#bookingName'), bookingPhone=$('#bookingPhone'), bookingMessage=$('#bookingMessage');
 let bookingAutoTimer=null, bookingPresented=false, bookingBusy=false, bookingMode=false, publicEnteredAt=0;
 function syncBookingMode(){

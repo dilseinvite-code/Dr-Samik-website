@@ -67,3 +67,5 @@ npm run test:vercel
 ```
 
 The test suite uses synthetic contact information and in-memory storage. It checks server-side login, unauthorized write and read rejection, same-origin enforcement, private image delivery, publication and restoration, parallel content saves, callback activation, input/consent validation, rate limits, duplicate suppression, request status and deletion, and SEO build output. Tests do not contact patients or mutate the live website.
+
+- Mobile layouts: dedicated stacked clinical hero on narrow phones, swipeable featured procedures, touch-size controls, responsive appointment intake, safe-area-aware navigation and private-inbox cards. Desktop assets and workflows remain shared.
