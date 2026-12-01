@@ -23,3 +23,15 @@ This branch is a Cloudflare Worker implementation, not a drop-in replacement for
 - `site/`: responsive website, admin workspace, styles, fonts and images
 - `worker/`: request handling and persistent media APIs
 - `scripts/`: build, local preview and tests
+
+## Vercel deployment
+
+This `vercel-deployment` branch preserves the public design and ports the media backend to Vercel Functions + a **private Vercel Blob store**. The `luxury-editorial` branch remains the original Cloudflare version. On Vercel, select this branch as the production branch; the framework preset is Other, build command is `npm run build:vercel`, and output directory is `vercel-public` (configured in vercel.json).
+
+1. Import this GitHub repository as a new project. Select `vercel-deployment` (not the older main branch).
+2. Connect a private Vercel Blob store to the project; it provisions the storage token or OIDC environment.
+3. Generate a strong 64-hex-character administrator access key with `openssl rand -hex 32` and set it as the sensitive environment variable `ADMIN_ACCESS_KEY` (never commit it). Keep the key in your password manager. After redeploying, visit `/#admin` to sign in; the media manager is at `/#admin/media`. The key is validated server-side and a short-lived HTTP-only session cookie is used. No write operation is permitted without that session. Upload limit is 4 MB per JPEG, PNG or WebP because of Vercel's default function request limits.
+4. Verify a test upload, publish to a placement, and reload the public site. Unpublished images and their names are only available to authenticated administrators.
+5. Do not advertise the appointment form as a live booking system: it is still the reviewed demo and does not transmit or store personal data. The existing clinic telephone and WhatsApp links remain available. Review all public medical text/images and configure a real approved booking workflow separately before marketing the site.
+
+The original R2 state is not migrated; only bundled assets and code are copied. New published placements are saved in the connected private Blob store. Without the store, public pages use their bundled images and the admin upload/publish controls show a configuration error. Test locally with `npm run build:vercel && npm run test:vercel`.
