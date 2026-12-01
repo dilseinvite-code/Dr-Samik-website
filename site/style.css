@@ -138,6 +138,12 @@ dialog{width:min(530px,calc(100% - 26px));border:none;border-radius:20px;backgro
 #bookingMessage.booking-error{background:#f8e5e4;color:#842821}
 #bookingForm .booking-submit:disabled{opacity:.7;cursor:wait}
 #bookingForm .booking-submit[hidden]{display:none}
+#bookingForm .booking-actions{display:grid;gap:10px;margin-top:20px}
+#bookingForm .booking-actions .booking-submit{width:100%;margin-top:0}
+#bookingForm .booking-chat{width:100%;min-height:50px;gap:9px;padding:12px 16px;border:1px solid #a8d7b8;border-radius:11px;background:#f1faf4;color:#18653c;font-size:15px;font-weight:700}
+#bookingForm .booking-chat svg{width:21px;height:21px;flex:none}
+#bookingForm .booking-chat:hover{background:#e3f5e9;border-color:#36965b;box-shadow:0 5px 16px #18653c14}
+@media(max-width:520px){#bookingForm .booking-actions{margin-top:16px;gap:8px}#bookingForm .booking-actions .booking-submit,#bookingForm .booking-chat{min-height:48px}#bookingDialog .booking-phone{margin-top:14px;padding-top:12px}}
 .privacy-dialog{width:min(640px,calc(100% - 28px));max-height:90dvh;padding:34px;border-radius:16px;overflow:auto}
 .privacy-dialog h2{font-size:43px;margin:8px 0 20px}.privacy-dialog p:not(.eyebrow){font-size:15px;line-height:1.65;margin:0 0 15px}.privacy-dialog .button{margin-top:8px}
 .seo-procedure-links{margin-top:24px;font-size:11px;line-height:1.8;color:#cfa9b7;border-top:1px solid #573141;padding-top:15px}

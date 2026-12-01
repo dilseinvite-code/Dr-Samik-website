@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {runInNewContext} from 'node:vm';
 import {sessionHandler, authenticated} from '../deployment/admin-session.mjs';
 import {createMediaHandler} from '../deployment/media-service.mjs';
 import {createContentHandler,createEnquiryHandler} from '../deployment/site-service.mjs';
@@ -105,6 +106,27 @@ const detailHtml=await readFile('vercel-public/procedures/rhinoplasty.html','utf
 assert.ok(detailHtml.includes('<h1>Rhinoplasty</h1>')&&detailHtml.includes('rel="canonical"')&&detailHtml.includes('og:title'));
 assert.equal((await readFile('vercel-public/sitemap.xml','utf8')).split('<loc>').length,13);
 assert.ok(html.includes('bookingConsent')&&!html.includes('bookingAge')&&!html.includes('bookingConcern'));
+// Both independent consultation actions are present and the direct chat does not submit form data.
+for(const page of [html,detailHtml]){
+ assert.match(page,/<button id="bookingSubmit"[^>]*type="submit">Book Appointment<\/button>/);
+ assert.match(page,/<a id="bookingChat"[^>]*href="https:\/\/wa\.me\/919877858039"[^>]*data-clinic-whatsapp[^>]*target="_blank"[^>]*>.*Chat on WhatsApp<\/a>/);
+}
+const app=await readFile('site/app.js','utf8');
+const bookingCode=app.slice(app.indexOf('function syncBookingMode(){'),app.indexOf('function resetBooking(){'))+
+ app.slice(app.indexOf('bookingForm.onsubmit=async e=>{'),app.indexOf("dialog.addEventListener('close'"));
+const opened=[],posted=[],elements=Object.fromEntries(['#bookingConsent','#bookingSubmit','#bookingIntro','#bookingConsentText','#bookingDataNote','#bookingWebsite'].map(id=>[id,{}]));
+elements['#bookingConsent'].checked=true;elements['#bookingWebsite'].value='';
+const mockBookingForm={reportValidity:()=>true,reset:()=>{}};
+const ctx={settings:{acceptRequests:false,profile:{phone:'+91 98778 58039'}},bookingMode:false,bookingBusy:false,$:id=>elements[id],bookingName:{value:'Test visitor'},bookingPhone:{value:'+1 202 555 0145'},bookingForm:mockBookingForm,bookingMessage:{classList:{add(){},remove(){}}},window:{open:(url)=>opened.push(url)},mediaRequest:async(url,options)=>{posted.push([url,JSON.parse(options.body)]);return{message:'Request received'}}};
+runInNewContext(bookingCode+'syncBookingMode()',ctx);
+assert.equal(elements['#bookingSubmit'].textContent,'Book Appointment');
+await mockBookingForm.onsubmit({preventDefault(){}});
+assert.equal(opened.length,1);assert.equal(new URL(opened[0]).hostname,'wa.me');assert.match(new URL(opened[0]).searchParams.get('text'),/Name: Test visitor/);
+assert.equal(posted.length,0);
+ctx.settings.acceptRequests=true;runInNewContext('syncBookingMode()',ctx);
+await mockBookingForm.onsubmit({preventDefault(){}});
+assert.equal(opened.length,1);assert.equal(posted.length,1);assert.equal(posted[0][0],'/api/enquiries');assert.equal(posted[0][1].consent,true);assert.equal(elements['#bookingSubmit'].textContent,'Book Appointment');
+console.log('Passed separate appointment request and direct WhatsApp chat controls in both booking modes.');
 console.log('Passed persistent content merges, launch SEO assets, private consultation inbox, consent, duplicate suppression, rate limits, authorization, status updates and deletion.');
 
 console.log('Passed Vercel build, fail-closed admin session, forged credentials, same-origin enforcement, upload and private/public image delivery, placement restoration, concurrent saves, and logout.');

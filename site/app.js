@@ -144,10 +144,10 @@ const dialog=$('#bookingDialog'), bookingForm=$('#bookingForm'), bookingName=$('
 let bookingAutoTimer=null, bookingPresented=false, bookingBusy=false, bookingMode=false;try{bookingPresented=sessionStorage.getItem('ss-booking-presented')==='1'}catch{}
 function syncBookingMode(){
  bookingMode=settings.acceptRequests===true;
- $('#bookingSubmit').textContent=bookingMode?'Request a callback':'Continue to WhatsApp';
+ if(!bookingBusy)$('#bookingSubmit').textContent='Book Appointment';
  $('#bookingIntro').textContent=bookingMode?'Leave your contact details for a consultation callback':'Connect with the practice for a consultation';
  $('#bookingConsentText').textContent=bookingMode?'I am an adult or the patient’s parent/guardian and agree to be contacted about this request.':'I am an adult or the patient’s parent/guardian and agree to share these details with the practice via WhatsApp.';
- $('#bookingDataNote').textContent=bookingMode?'Your name and phone are used by the authorised practice team to arrange this request.':'The website does not save these details in this mode. WhatsApp opens with a pre-filled message for you to send.';
+ $('#bookingDataNote').textContent=bookingMode?'Book Appointment sends your request to the authorised practice team. Chat on WhatsApp opens a direct chat without submitting this form.':'Book Appointment opens a pre-filled appointment request in WhatsApp; Chat on WhatsApp opens a direct chat without using this form. The website does not save your details.';
 }
 function resetBooking(){
  bookingForm.reset();bookingName.setCustomValidity('');bookingPhone.setCustomValidity('');bookingMessage.textContent='';bookingMessage.hidden=true;bookingMessage.classList.remove('booking-error');$('#bookingSubmit').hidden=false;$('#bookingSubmit').disabled=false;syncBookingMode();
@@ -182,7 +182,7 @@ bookingForm.onsubmit=async e=>{
   const dest='https://wa.me/'+digits+'?text='+encodeURIComponent(message);
   // Only the visitor can send the actual WhatsApp message.
   window.open(dest,'_blank','noopener,noreferrer');
-  bookingMessage.textContent='Review the pre-filled WhatsApp message and tap send there. If WhatsApp did not open, call the clinic directly.';bookingMessage.hidden=false;
+  bookingMessage.textContent='Review your appointment request in WhatsApp and tap send there. If WhatsApp did not open, call the clinic directly.';bookingMessage.classList.remove('booking-error');bookingMessage.hidden=false;
   bookingForm.reset();return;
  }
  const b=$('#bookingSubmit');bookingBusy=true;b.disabled=true;b.textContent='Sending request…';bookingMessage.hidden=true;
@@ -190,7 +190,7 @@ bookingForm.onsubmit=async e=>{
   const data=await mediaRequest('/api/enquiries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'submit',name,phone:number,consent:$('#bookingConsent').checked,website:$('#bookingWebsite').value})});
   bookingForm.reset();bookingMessage.textContent=data.message||'Your request has been received.';bookingMessage.classList.remove('booking-error');bookingMessage.hidden=false;b.hidden=true;
  }catch(err){bookingMessage.textContent=err.message+' You can also contact the clinic directly.';bookingMessage.classList.add('booking-error');bookingMessage.hidden=false;}
- finally{bookingBusy=false;b.disabled=false;b.textContent='Request a callback'}
+ finally{bookingBusy=false;b.disabled=false;b.textContent='Book Appointment'}
 };
 dialog.addEventListener('close',()=>{if(!bookingBusy)resetBooking()});
 dialog.onclick=e=>{if(e.target===dialog&&!bookingBusy)dialog.close()};
