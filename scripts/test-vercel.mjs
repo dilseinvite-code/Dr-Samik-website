@@ -229,6 +229,27 @@ assert.equal(planning.subarray(0,4).toString(),'RIFF');
 assert.equal(planning.subarray(8,12).toString(),'WEBP');
 assert.ok(planning.equals(await readFile('vercel-public/assets/clinical-planning.webp')));
 console.log('Passed repeated directional scroll reveals, reversible image parallax, and optimized planning photo.');
+// The refreshed illustration library stays lightweight and is included in the production build.
+const refreshedVisuals=[
+ 'editorial-face-assessment.webp','editorial-body-assessment.webp','editorial-reconstructive-assessment.webp','editorial-hair-assessment.webp',
+ 'clinical-theatre.webp','clinical-rhinoplasty.webp','clinical-liposuction.webp','clinical-abdominoplasty.webp','clinical-face-neck-lift.webp',
+ 'clinical-scar-revision.webp','clinical-burn-reconstruction.webp','clinical-eyelid-surgery.webp','clinical-fat-grafting.webp','clinical-microsurgery.webp',
+ 'clinical-fue.webp','clinical-skin-assessment.webp','clinical-consultation.webp','clinical-follow-up.webp'
+];
+let visualBytes=0;
+for(const name of refreshedVisuals){
+ const asset=await readFile('site/assets/'+name);
+ assert.equal(asset.subarray(0,4).toString(),'RIFF');
+ assert.equal(asset.subarray(8,12).toString(),'WEBP');
+ assert.ok(asset.length<160_000,name+' exceeds its image budget');
+ assert.ok(asset.equals(await readFile('vercel-public/assets/'+name)));
+ assert.ok((html+app+adminCode).includes(name),name+' is not referenced');
+ visualBytes+=asset.length;
+}
+assert.ok(visualBytes<1_800_000);
+assert.match(html,/Illustrative clinical imagery; not actual patients, procedures or outcomes/);
+console.log('Passed all 18 refreshed editorial assets, built-in image references, visual size budget and illustration disclosure.');
+
 
 // Refresh regression: a slow content or media response must not paint intermediate UI.
 assert.match(html,/<script src="\.\/boot\.js"><\/script>/);

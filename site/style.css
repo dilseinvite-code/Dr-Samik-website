@@ -546,3 +546,6 @@ body.admin-mode .floating-whatsapp,body:has(dialog[open]) .floating-whatsapp{dis
  .floating-whatsapp,.floating-whatsapp-label{transition:none!important;animation:none!important}
  .floating-whatsapp:hover,.floating-whatsapp:active{transform:none}
 }
+
+/* Art direction for the refreshed default operating-room photograph. */
+.hero-clinical img[src$="clinical-theatre.webp"]{object-position:52% 55%}
