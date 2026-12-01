@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {authenticated, sameOrigin, storageConfigured, response} from './admin-session.mjs';
+import {authenticated, sameOrigin, blobAuthOptions, response} from './admin-session.mjs';
 const ROOT='samik-editorial/v1/';
 const PREFIX=ROOT+'uploads/', META=ROOT+'metadata/', CONFIG=ROOT+'placements.json';
 const MAX_BYTES=4*1024*1024;
@@ -16,38 +16,38 @@ function format(bytes){
  if(String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP')return ['webp','image/webp'];
  return null;
 }
-function options(env){return {access:'private',...(env.BLOB_READ_WRITE_TOKEN?{token:env.BLOB_READ_WRITE_TOKEN}:{})}}
-async function readJson(store,path,env){
- const result=await store.get(path,{...options(env),useCache:false});
+function options(auth){return {access:'private',...auth}}
+async function readJson(store,path,auth){
+ const result=await store.get(path,{...options(auth),useCache:false});
  if(!result)return {value:null,etag:null};
  if(result.statusCode!==200||!result.stream)throw Error('Unexpected storage response');
  return {value:await new Response(result.stream).json(),etag:result.blob.etag};
 }
-async function readPlacements(store,env){
- const {value,etag}=await readJson(store,CONFIG,env);
+async function readPlacements(store,auth){
+ const {value,etag}=await readJson(store,CONFIG,auth);
  const placements=Object.fromEntries(Object.entries(value||{}).filter(([k,v])=>SLOTS.has(k)&&validFile(v)));
  return {placements,etag};
 }
-async function listAll(store,prefix,env){
+async function listAll(store,prefix,auth){
  const blobs=[];let cursor;
- do {const r=await store.list({...(env.BLOB_READ_WRITE_TOKEN?{token:env.BLOB_READ_WRITE_TOKEN}:{}),prefix,limit:100,cursor});blobs.push(...r.blobs);cursor=r.hasMore?r.cursor:undefined}while(cursor);
+ do {const r=await store.list({...auth,prefix,limit:100,cursor});blobs.push(...r.blobs);cursor=r.hasMore?r.cursor:undefined}while(cursor);
  return blobs;
 }
-async function getState(store,env,isAdmin){
- const {placements}=await readPlacements(store,env);
+async function getState(store,auth,isAdmin){
+ const {placements}=await readPlacements(store,auth);
  if(!isAdmin)return {uploads:[...new Set(Object.values(placements).filter(f=>UPLOAD.test(f)))].map(file=>({file,name:'Published image',category:'Published',type:'Upload'})),placements,configured:true};
- const objects=await listAll(store,META,env),uploads=[];
+ const objects=await listAll(store,META,auth),uploads=[];
  for(let i=0;i<objects.length;i+=10){
-   const values=await Promise.all(objects.slice(i,i+10).map(x=>readJson(store,x.pathname,env)));
+   const values=await Promise.all(objects.slice(i,i+10).map(x=>readJson(store,x.pathname,auth)));
    for(const {value:v} of values)if(v&&UPLOAD.test(v.file))uploads.push(v);
  }
  uploads.sort((a,b)=>String(b.uploaded).localeCompare(String(a.uploaded)));
  return {uploads,placements,configured:true};
 }
-async function writePlacements(store,env,entries){
+async function writePlacements(store,auth,entries){
  for(let attempt=0;attempt<4;attempt++){
-   const {placements,etag}=await readPlacements(store,env);
-   try {await store.put(CONFIG,JSON.stringify({...placements,...Object.fromEntries(entries)}),{...options(env),contentType:'application/json',addRandomSuffix:false,allowOverwrite:Boolean(etag),...(etag?{ifMatch:etag}:{}),cacheControlMaxAge:60});return}
+   const {placements,etag}=await readPlacements(store,auth);
+   try {await store.put(CONFIG,JSON.stringify({...placements,...Object.fromEntries(entries)}),{...options(auth),contentType:'application/json',addRandomSuffix:false,allowOverwrite:Boolean(etag),...(etag?{ifMatch:etag}:{}),cacheControlMaxAge:60});return}
    catch(e){if(attempt===3)throw e;}
  }
 }
@@ -55,23 +55,24 @@ export function createMediaHandler(store,env=process.env){
  return async request=>{
   const url=new URL(request.url),op=url.searchParams.get('op')||({ '/api/media/upload':'upload','/api/media/placements':'placements' }[url.pathname])||(url.pathname.startsWith('/assets/upload-')?'asset':'state');
   const admin=authenticated(request,env);
+  const auth=blobAuthOptions(env,request);
   try{
    if(op==='state'&&request.method==='GET'){
-    if(!storageConfigured(env))return response({uploads:[],placements:{},configured:false});
-    return response(await getState(store,env,admin));
+    if(!auth)return response({uploads:[],placements:{},configured:false});
+    return response(await getState(store,auth,admin));
    }
    if(op==='asset'&&['GET','HEAD'].includes(request.method)){
     const file=url.searchParams.get('file')||url.pathname.split('/').pop();
-    if(!storageConfigured(env)||!UPLOAD.test(file))return new Response('Not found',{status:404});
-    if(!admin&&!Object.values((await readPlacements(store,env)).placements).includes(file))return new Response('Not found',{status:404});
-    const result=await store.get(PREFIX+file,{...options(env),useCache:false});
+    if(!auth||!UPLOAD.test(file))return new Response('Not found',{status:404});
+    if(!admin&&!Object.values((await readPlacements(store,auth)).placements).includes(file))return new Response('Not found',{status:404});
+    const result=await store.get(PREFIX+file,{...options(auth),useCache:false});
     if(!result||result.statusCode!==200||!result.stream)return new Response('Not found',{status:404});
     const mime={jpg:'image/jpeg',png:'image/png',webp:'image/webp'}[file.split('.').pop()];
     return new Response(request.method==='HEAD'?null:result.stream,{headers:{'Content-Type':mime,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
    }
    if(request.method!=='POST')return response({error:'Method not allowed.'},405);
    if(!admin||!sameOrigin(request))return response({error:'Admin sign-in required.'},401);
-   if(!storageConfigured(env))return response({error:'Image storage is not configured.'},503);
+   if(!auth)return response({error:'Image storage is not configured.'},503);
    if(op==='upload'){
     if(Number(request.headers.get('content-length')||0)>MAX_BYTES+65536)return response({error:'Upload exceeds 4 MB.'},413);
     let form;try{form=await request.formData()}catch{return response({error:'Choose a valid image.'},400)};
@@ -80,10 +81,10 @@ export function createMediaHandler(store,env=process.env){
     const bytes=new Uint8Array(await file.arrayBuffer()),detected=format(bytes);
     if(!detected)return response({error:'Only valid JPG, PNG or WebP images are supported.'},415);
     const ref='upload-'+randomUUID()+'.'+detected[0];
-    await store.put(PREFIX+ref,bytes,{...options(env),contentType:detected[1],addRandomSuffix:false});
+    await store.put(PREFIX+ref,bytes,{...options(auth),contentType:detected[1],addRandomSuffix:false});
     const metadata={file:ref,name:clean(form.get('name')||file.name,'Uploaded photo',120),category:clean(form.get('category'),'Custom',48),type:'Upload',size:file.size,uploaded:new Date().toISOString()};
-    await store.put(META+ref+'.json',JSON.stringify(metadata),{...options(env),contentType:'application/json',addRandomSuffix:false});
-    return response({...await getState(store,env,true),uploaded:ref},201);
+    await store.put(META+ref+'.json',JSON.stringify(metadata),{...options(auth),contentType:'application/json',addRandomSuffix:false});
+    return response({...await getState(store,auth,true),uploaded:ref},201);
    }
    if(op==='placements'){
     if(Number(request.headers.get('content-length')||0)>20000)return response({error:'Invalid image placement.'},413);
@@ -91,9 +92,9 @@ export function createMediaHandler(store,env=process.env){
     const entries=Object.entries(data?.placements||{});
     if(!entries.length||entries.length>SLOTS.size||entries.some(([k,v])=>!SLOTS.has(k)||!validFile(v)))return response({error:'Invalid image or placement.'},400);
     const refs=[...new Set(entries.map(([,v])=>v).filter(v=>UPLOAD.test(v)))];
-    for(const ref of refs)if(!(await readJson(store,META+ref+'.json',env)).value)return response({error:'One or more images no longer exist.'},404);
-    await writePlacements(store,env,entries);
-    return response(await getState(store,env,true));
+    for(const ref of refs)if(!(await readJson(store,META+ref+'.json',auth)).value)return response({error:'One or more images no longer exist.'},404);
+    await writePlacements(store,auth,entries);
+    return response(await getState(store,auth,true));
    }
    return response({error:'Unknown media operation.'},404);
   }catch(error){console.error('Media storage error:',error?.name||'Error');return response({error:'Media storage request failed. Please try again.'},503)}
