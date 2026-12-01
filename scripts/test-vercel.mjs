@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {sessionHandler, authenticated} from '../deployment/admin-session.mjs';
 import {createMediaHandler} from '../deployment/media-service.mjs';
+import {createContentHandler,createEnquiryHandler} from '../deployment/site-service.mjs';
 class MockBlob {
  constructor(){this.files=new Map()}
  async get(path){const v=this.files.get(path);if(!v)return null;return {statusCode:200,stream:new Response(v.bytes).body,blob:{etag:v.etag,contentType:v.type}}}
@@ -56,4 +57,54 @@ const latest=await (await createMediaHandler(store,env)(request('/api/media'))).
 assert.equal((await media(request('/assets/'+uploaded))).status,404);
 const logout=await sessionHandler(request('/api/admin-session',{method:'POST',headers:{origin,cookie,'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})}),env);assert.ok(logout.headers.get('set-cookie').includes('Max-Age=0'));
 const html=await readFile('vercel-public/index.html','utf8');assert.ok(html.includes('bookingDialog')&&html.includes('admin.js'));
+
+// Launch readiness: site-wide persistent content, private consultation inbox and bounded input.
+const content=createContentHandler(store,env),enquiries=createEnquiryHandler(store,env,()=>Date.parse('2026-12-01T12:00:00Z'));
+const post=(handler,path,data,adminCookie=null,moreHeaders={})=>handler(request(path,{method:'POST',headers:{origin,'sec-fetch-site':'same-origin','Content-Type':'application/json',...(adminCookie?{cookie:adminCookie}:{}),...moreHeaders},body:JSON.stringify(data)}));
+const body=async r=>await r.json();
+assert.deepEqual(await body(await content(request('/api/content'))),{configured:true,content:{}});
+assert.equal((await post(content,'/api/content',{action:'save',patch:{title:'New title'}})).status,401);
+assert.equal((await post(content,'/api/content',{action:'save',patch:{title:'New title'}},cookie,{origin:'https://other.example'})).status,401);
+assert.equal((await post(content,'/api/content',{action:'save',patch:{title:'New title',profile:{phone:'invalid'}}},cookie)).status,400);
+assert.equal((await post(content,'/api/content',{action:'save',patch:{profile:{phone:'9877858039'}}},cookie)).status,400);
+assert.equal((await post(content,'/api/content',{action:'save',patch:{edits:{bogus:{title:'Bad'}}}},cookie)).status,400);
+assert.equal((await post(content,'/api/content',JSON.parse('{"action":"save","patch":{"__proto__":{"bad":true}}}'),cookie)).status,400);
+const edits={title:'Editorial headline',copy:'Consultation-led care',feature:2,interval:12,profile:{role:'Test designation'},edits:{rhinoplasty:{title:'Rhinoplasty test',description:'Updated text'}},faqs:[{q:'Test question?',a:'Test answer.'}],popupEnabled:true,popupDelay:3};
+assert.equal((await post(content,'/api/content',{action:'save',patch:edits},cookie)).status,200);
+const [c1,c2]=await Promise.all([post(content,'/api/content',{action:'save',patch:{profile:{clinic:'Test location'}}},cookie),post(content,'/api/content',{action:'save',patch:{edits:{liposuction:{subtitle:'Test subtitle'}}}},cookie)]);
+assert.equal(c1.status,200);assert.equal(c2.status,200);
+const saved=(await body(await createContentHandler(store,env)(request('/api/content')))).content;
+assert.equal(saved.title,edits.title);assert.equal(saved.profile.role,'Test designation');assert.equal(saved.profile.clinic,'Test location');assert.equal(saved.edits.rhinoplasty.title,'Rhinoplasty test');assert.equal(saved.edits.liposuction.subtitle,'Test subtitle');
+assert.equal((await post(content,'/api/content',{action:'reset'},cookie)).status,200);
+assert.deepEqual((await body(await content(request('/api/content')))).content,{});
+assert.equal((await enquiries(request('/api/enquiries'))).status,401);
+assert.equal((await enquiries(request('/api/enquiries',{headers:{'oai-authenticated-user-id':'forged'}}))).status,401);
+const callback={action:'submit',name:'QA test only',phone:'+1 202 555 0145',consent:true,website:''};
+assert.equal((await post(enquiries,'/api/enquiries',callback)).status,503);
+assert.equal((await post(content,'/api/content',{action:'save',patch:{acceptRequests:true}},cookie)).status,200);
+assert.equal((await post(enquiries,'/api/enquiries',{...callback,consent:false})).status,400);
+assert.equal((await post(enquiries,'/api/enquiries',{...callback,concern:'Medical detail not allowed'})).status,400);
+assert.equal((await post(enquiries,'/api/enquiries',callback,null,{origin:'https://evil.example'})).status,403);
+assert.equal((await post(enquiries,'/api/enquiries',{...callback,website:'bot'})).status,202);
+assert.equal((await body(await enquiries(request('/api/enquiries',{headers:{cookie}})))).requests.length,0);
+const accepted=await post(enquiries,'/api/enquiries',callback);
+assert.equal(accepted.status,202);assert.equal((await body(accepted)).accepted,true);
+assert.equal((await post(enquiries,'/api/enquiries',callback)).status,202);
+const rows=(await body(await enquiries(request('/api/enquiries',{headers:{cookie}})))).requests;
+assert.equal(rows.length,1);assert.equal(rows[0].name,'QA test only');assert.equal(rows[0].status,'New');assert.ok(rows[0].consentAt);
+const id=rows[0].id;
+assert.equal((await post(enquiries,'/api/enquiries',{action:'status',id,status:'Contacted'})).status,401);
+assert.equal((await post(enquiries,'/api/enquiries',{action:'status',id,status:'Contacted'},cookie)).status,200);
+assert.equal((await body(await createEnquiryHandler(store,env)(request('/api/enquiries',{headers:{cookie}})))).requests[0].status,'Contacted');
+assert.equal((await post(enquiries,'/api/enquiries',{action:'delete',id},cookie)).status,200);
+assert.equal((await body(await enquiries(request('/api/enquiries',{headers:{cookie}})))).requests.length,0);
+for(let n=0;n<8;n++)assert.equal((await post(enquiries,'/api/enquiries',{...callback,phone:'+1 202 555 01'+String(10+n)},null,{'x-vercel-forwarded-for':'192.0.2.10'})).status,202);
+assert.equal((await post(enquiries,'/api/enquiries',{...callback,phone:'+1 202 555 0199'},null,{'x-vercel-forwarded-for':'192.0.2.10'})).status,429);
+assert.equal((await enquiries(request('/api/enquiries'))).status,401);
+const detailHtml=await readFile('vercel-public/procedures/rhinoplasty.html','utf8');
+assert.ok(detailHtml.includes('<h1>Rhinoplasty</h1>')&&detailHtml.includes('rel="canonical"')&&detailHtml.includes('og:title'));
+assert.equal((await readFile('vercel-public/sitemap.xml','utf8')).split('<loc>').length,13);
+assert.ok(html.includes('bookingConsent')&&!html.includes('bookingAge')&&!html.includes('bookingConcern'));
+console.log('Passed persistent content merges, launch SEO assets, private consultation inbox, consent, duplicate suppression, rate limits, authorization, status updates and deletion.');
+
 console.log('Passed Vercel build, fail-closed admin session, forged credentials, same-origin enforcement, upload and private/public image delivery, placement restoration, concurrent saves, and logout.');

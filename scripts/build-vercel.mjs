@@ -1,9 +1,46 @@
-import { cp, rm, access, readFile } from 'node:fs/promises';
-const target = 'vercel-public';
-await rm(target, {recursive:true, force:true});
-await cp('site', target, {recursive:true});
-await access(`${target}/index.html`);
+import { cp, rm, access, readFile, writeFile, mkdir } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
+const target='vercel-public';
+await rm(target,{recursive:true,force:true});
+await cp('site',target,{recursive:true});
 await access(`${target}/assets/ss-aesthetics-logo.svg`);
-const html = await readFile(`${target}/index.html`, 'utf8');
-if (!html.includes('admin.js') || !html.includes('app.js')) throw Error('Incomplete website build');
-console.log('Vercel static assets ready. API functions will be built separately.');
+let html=await readFile(`${target}/index.html`,'utf8');
+const js=await readFile('site/app.js','utf8');
+const raw=js.match(/const procedures=(\[[\s\S]*?\]);\n\nconst BASE=/)?.[1];
+if(!raw)throw Error('Could not find procedure data');
+const procedures=runInNewContext('('+raw+')',Object.create(null),{timeout:1000});
+if(procedures.length!==11)throw Error('Unexpected procedure catalogue');
+const origin=new URL(process.env.SITE_ORIGIN||'https://'+(process.env.VERCEL_PROJECT_PRODUCTION_URL||'dr-samik-website.vercel.app')).origin;
+if(!origin.startsWith('https://'))throw Error('Production site requires HTTPS');
+html=html.replaceAll('https://dr-samik-website.vercel.app',origin);
+if(process.env.PUBLIC_INDEXING_ENABLED==='true')html=html.replace('content="noindex,nofollow" data-public-robots="noindex,nofollow"','content="index,follow" data-public-robots="index,follow"');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const schema={"@context":"https://schema.org","@type":"Physician","name":"Dr. Samik Sharma","url":origin+"/","image":origin+"/assets/doctor.webp","medicalSpecialty":"PlasticSurgery","description":"Senior Consultant – Plastic & Aesthetic Surgery at Shalby Hospital, Mohali.","address":{"@type":"PostalAddress","addressLocality":"Mohali","addressRegion":"Punjab","addressCountry":"IN"},"sameAs":["https://www.shalby.org/doctors/dr-samik-sharma/","https://www.instagram.com/plasticsurgery_forall/"]};
+html=html.replace('</head>','<script type="application/ld+json">'+JSON.stringify(schema).replace(/</g,'\\u003c')+'</script>\n</head>');
+const links='<nav class="seo-procedure-links content-width" aria-label="All procedures">'+procedures.map(p=>'<a href="/procedures/'+esc(p.id)+'">'+esc(p.title)+'</a>').join(' · ')+'</nav>';
+// Links are visible in a compact footer catalogue and available to crawlers without JS.
+html=html.replace('</footer>',links+'</footer>');
+await writeFile(`${target}/index.html`,html);
+for(const p of procedures){
+ if(!/^[a-z-]+$/.test(p.id))throw Error('Invalid procedure slug');
+ const url=origin+'/procedures/'+p.id;
+ const title=esc(p.title+' | Dr. Samik Sharma, Mohali');
+ const desc=esc(p.description);
+ const hero='<section class="detail-hero"><div class="copy"><div class="breadcrumb"><a href="/#procedures">Procedures</a> / '+esc(p.category)+' / '+esc(p.title)+'</div><span class="eyebrow">INDIVIDUALISED SURGICAL CARE</span><h1>'+esc(p.title)+'</h1><h2>'+esc(p.subtitle)+'</h2><p class="body-copy">'+esc(p.description)+'</p><button class="button primary" data-book>Discuss your options</button><p class="source">Consultation with Dr. Samik Sharma · Mohali</p></div><img src="/assets/'+esc(p.hero||p.image)+'" alt="Illustrative '+esc(p.title)+' imagery"></section>';
+ const doc=html.replace(/<title>[^<]+<\/title>/,'<title>'+title+'</title>')
+ .replace(/(<meta name="description" content=")[^"]*"/,'$1'+desc+'"')
+ .replace(/(<meta property="og:title" content=")[^"]*"/,'$1'+title+'"')
+ .replace(/(<meta property="og:description" content=")[^"]*"/,'$1'+desc+'"')
+ .replace(/(<meta property="og:url" content=")[^"]*"/,'$1'+url+'"')
+ .replace(/(<meta property="og:image" content=")[^"]*"/,'$1'+origin+'/assets/'+esc(p.image)+'"')
+ .replace(/(<link rel="canonical" href=")[^"]*"/,'$1'+url+'"')
+ .replace('<main id="homeView">','<main id="homeView" hidden>')
+ .replace('<main id="detailView" hidden></main>','<main id="detailView">'+hero+'</main>');
+ // Both clean /procedures/slug and optional trailing slash route to the same static file.
+ await mkdir(`${target}/procedures`,{recursive:true});
+ await writeFile(`${target}/procedures/${p.id}.html`,doc);
+}
+await writeFile(target+'/robots.txt','User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: '+origin+'/sitemap.xml\n');
+await writeFile(target+'/sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+[origin+'/',...procedures.map(p=>origin+'/procedures/'+p.id)].map(url=>'<url><loc>'+esc(url)+'</loc></url>').join('')+'</urlset>\n');
+if(!html.includes('admin.js')||!html.includes('app.js'))throw Error('Incomplete website build');
+console.log('Vercel production assets ready: homepage, 11 procedure pages, sitemap and robots.');

@@ -128,3 +128,20 @@ dialog{width:min(530px,calc(100% - 26px));border:none;border-radius:20px;backgro
  #header .brand span{font-size:7px;letter-spacing:.09em}
  .footer-grid .brand-logo{width:48px;height:48px}
 }
+
+/* Launch-ready callback and privacy screens. */
+.booking-trap{position:absolute!important;left:-10000px;width:1px;height:1px;overflow:hidden}
+#bookingForm .booking-consent{display:flex;align-items:flex-start;gap:10px;font-size:12px;line-height:1.5;font-weight:400;margin:17px 0 8px}
+#bookingForm .booking-consent input{width:18px;height:18px;margin:1px 0 0;flex:none;accent-color:var(--wine)}
+#bookingForm .booking-consent span{color:var(--muted)}
+#bookingForm .booking-preview a,.privacy-dialog a{color:var(--wine);text-decoration:underline;text-underline-offset:3px}
+#bookingMessage.booking-error{background:#f8e5e4;color:#842821}
+#bookingForm .booking-submit:disabled{opacity:.7;cursor:wait}
+#bookingForm .booking-submit[hidden]{display:none}
+.privacy-dialog{width:min(640px,calc(100% - 28px));max-height:90dvh;padding:34px;border-radius:16px;overflow:auto}
+.privacy-dialog h2{font-size:43px;margin:8px 0 20px}.privacy-dialog p:not(.eyebrow){font-size:15px;line-height:1.65;margin:0 0 15px}.privacy-dialog .button{margin-top:8px}
+.seo-procedure-links{margin-top:24px;font-size:11px;line-height:1.8;color:#cfa9b7;border-top:1px solid #573141;padding-top:15px}
+.seo-procedure-links a{display:inline-block;white-space:normal;padding:2px 0;text-decoration:underline;text-underline-offset:2px}
+body.admin-mode .seo-procedure-links{display:none}
+/* Respect reduced motion and preserve keyboard focus. */
+:focus-visible{outline:2px solid #a23a63;outline-offset:4px}

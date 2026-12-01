@@ -24,14 +24,45 @@ This branch is a Cloudflare Worker implementation, not a drop-in replacement for
 - `worker/`: request handling and persistent media APIs
 - `scripts/`: build, local preview and tests
 
-## Vercel deployment
+## Vercel deployment and client handover
 
-This `vercel-deployment` branch preserves the public design and ports the media backend to Vercel Functions + a **private Vercel Blob store**. The `luxury-editorial` branch remains the original Cloudflare version. On Vercel, select this branch as the production branch; the framework preset is Other, build command is `npm run build:vercel`, and output directory is `vercel-public` (configured in vercel.json).
+The `vercel-deployment` branch is the website intended for Vercel; the original `luxury-editorial` branch remains the Cloudflare design preview. Use Node 22+, framework preset Other, build command `npm run build:vercel`, output `vercel-public` and a private Vercel Blob store. The Vercel adapter uses short-lived request OIDC credentials (or a configured Blob read/write token). Never put credentials in GitHub.
 
-1. Import this GitHub repository as a new project. Select `vercel-deployment` (not the older main branch).
-2. Connect a private Vercel Blob store to the project; it provisions the storage token or OIDC environment.
-3. Generate a strong 64-hex-character administrator access key with `openssl rand -hex 32` and set it as the sensitive environment variable `ADMIN_ACCESS_KEY` (never commit it). Keep the key in your password manager. After redeploying, visit `/#admin` to sign in; the media manager is at `/#admin/media`. The key is validated server-side and a short-lived HTTP-only session cookie is used. No write operation is permitted without that session. Upload limit is 4 MB per JPEG, PNG or WebP because of Vercel's default function request limits.
-4. Verify a test upload, publish to a placement, and reload the public site. Unpublished images and their names are only available to authenticated administrators.
-5. Do not advertise the appointment form as a live booking system: it is still the reviewed demo and does not transmit or store personal data. The existing clinic telephone and WhatsApp links remain available. Review all public medical text/images and configure a real approved booking workflow separately before marketing the site.
+### Review deployment
 
-The original R2 state is not migrated; only bundled assets and code are copied. New published placements are saved in the connected private Blob store. Without the store, public pages use their bundled images and the admin upload/publish controls show a configuration error. Test locally with `npm run build:vercel && npm run test:vercel`.
+- Website: https://dr-samik-website.vercel.app/
+- Admin: https://dr-samik-website.vercel.app/#admin
+- Image manager: https://dr-samik-website.vercel.app/#admin/media
+- Consultation inbox: https://dr-samik-website.vercel.app/#admin/appointments
+- Site settings: https://dr-samik-website.vercel.app/#admin/settings
+- Sitemap: https://dr-samik-website.vercel.app/sitemap.xml
+
+Sign in using the existing 64-character randomly generated hexadecimal `ADMIN_ACCESS_KEY` configured as a sensitive Production environment variable. Keep it in a password manager and share with authorised administrators only via a secure channel. Session cookies expire after eight hours; sign out on shared devices. Rotate the key and redeploy if it is compromised. Do not pass credentials in URLs or commit them.
+
+### Manage the website
+
+- Overview: real consultation inbox counts, procedures and media library.
+- Homepage & hero: edit headline, supporting copy, starting specialty and interval; publish carousel imagery.
+- Procedures: edit 11 procedure titles, descriptions and card/detail images.
+- Image manager: upload JPG, PNG or WebP up to 4 MB, choose a website slot, preview and publish. The original bundled photo can be restored. Use only images authorised for public display. Do not upload identifiable patient photos without appropriate permission.
+- FAQs, doctor & contact and site settings: save changes to the actual shared site; no redeployment required. Use a full international clinic phone number (with +country code).
+- The consultation prompt opens three seconds after first entry in a browser session by default, and can be disabled/adjusted.
+
+### Before commercial launch
+
+1. Review all doctor information, clinical text, illustrative imagery, contact number and WhatsApp destination with the practice. Obtain approval for public display, privacy notice and how the reception team will handle requests. No clinical outcome is guaranteed.
+2. Confirm a hosting plan that permits commercial use. Vercel Hobby is for personal/non-commercial projects; the current deployment is for review. No paid upgrade was performed.
+3. Add the client's chosen domain in Vercel and verify HTTPS/DNS. If necessary set `SITE_ORIGIN` to the preferred HTTPS canonical origin at build time. When approved for public discovery, set `PUBLIC_INDEXING_ENABLED=true` and redeploy. The site ships with eleven real procedure URLs, unique metadata, robots.txt, sitemap.xml, and physician structured data; review deployment remains noindex. Submit the sitemap in Search Console only after launch.
+4. The callback form defaults to WhatsApp handoff, not website data storage. After privacy and hosting approval, enable **Site settings → Accept website callback requests → Save inbox setting**. Only names, phone numbers, timestamps, contact consent and follow-up status are collected; do not use the tool as a medical record. The inbox is accessible only to authenticated admins. It supports search, contact, status changes and deletion. No automatic appointment confirmation, SMS, email, or WhatsApp is sent by the site. Reception must check the inbox regularly.
+5. Agree on a retention/deletion and backup procedure with the practice. Delete records once no longer needed. The inbox has a 1,000-request capacity and basic duplicate/rate control; plan a dedicated database and additional abuse controls if volume increases. Do not use GitHub to store requests, credentials, or uploaded patient material. Keep media rights and consent records independently.
+6. After activation, confirm a test request with the practice, check it appears in the private inbox, then delete the test record. Verify an approved test image uploads, publishes and restores correctly. Check the client domain, phone, WhatsApp and the popup on iOS/Android and desktop.
+
+### Build and verification
+
+```sh
+npm ci
+npm run build:vercel
+npm run test:vercel
+```
+
+The test suite uses synthetic contact information and in-memory storage. It checks server-side login, unauthorized write and read rejection, same-origin enforcement, private image delivery, publication and restoration, parallel content saves, callback activation, input/consent validation, rate limits, duplicate suppression, request status and deletion, and SEO build output. Tests do not contact patients or mutate the live website.
