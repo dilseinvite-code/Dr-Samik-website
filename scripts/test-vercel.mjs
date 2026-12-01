@@ -188,6 +188,48 @@ assert.ok(app.includes("'[data-clinic-whatsapp]'"));
 console.log('Passed floating WhatsApp chat link, public routes, modal/admin exclusion and mobile spacing.');
 
 console.log('Passed phone navigation, mobile booking viewport, swipeable procedure layout, detail-tab scrolling and private-inbox card labels.');
+
+// Bidirectional scroll animation resets only offscreen, and replays on re-entry.
+const scrollMotionCode=app.slice(app.indexOf('function updateRevealNode('),app.indexOf('function updateScrollReveals('));
+function scrollRevealTest(){
+ const classes=new Set(),values=new Map();
+ const node={
+  matches:q=>q==='.journey-visual,.doctor-portrait',
+  classList:{contains:k=>classes.has(k),add:k=>classes.add(k),remove:k=>classes.delete(k)},
+  style:{setProperty:(k,v)=>values.set(k,v),getPropertyValue:k=>values.get(k)||''}
+ };
+ const c={node,window:{innerWidth:1200},rect:null,height:800,first:false};
+ runInNewContext(scrollMotionCode,c);
+ const step=(top,bottom,first=false)=>{
+  c.rect={top,bottom,height:bottom-top};c.first=first;
+  runInNewContext('updateRevealNode(node,rect,height,first)',c);
+ };
+ step(900,1200,true);
+ assert.ok(classes.has('ready')&&!classes.has('visible'));
+ assert.equal(values.get('--reveal-shift'),'30px');
+ const offsetBefore=Number.parseFloat(values.get('--scroll-photo-offset'));
+ step(700,1000);assert.ok(classes.has('visible'));
+ step(400,700);const offsetMiddle=Number.parseFloat(values.get('--scroll-photo-offset'));assert.ok(offsetMiddle>offsetBefore);
+ step(-310,-10);assert.ok(classes.has('visible'),'Do not reset around the viewport edge');
+ step(-350,-50);assert.ok(!classes.has('visible'));assert.equal(values.get('--reveal-shift'),'-30px');
+ step(-280,20);assert.ok(classes.has('visible'),'Re-enter from above');
+ step(400,700);assert.equal(Number.parseFloat(values.get('--scroll-photo-offset')),offsetMiddle);
+ step(900,1200);assert.ok(!classes.has('visible'));assert.equal(values.get('--reveal-shift'),'30px');
+ step(700,1000);assert.ok(classes.has('visible'),'Can repeat when scrolling down');
+}
+scrollRevealTest();
+assert.match(style,/translateY\(var\(--reveal-shift,30px\)\)/);
+assert.ok(style.includes('editorialScrollTitle')&&style.includes('--scroll-photo-offset'));
+assert.ok(app.includes('requestAnimationFrame(()=>{scrollRevealFrame=0;updateScrollReveals()})'));
+assert.ok(app.includes("if(siteReady&&routeView==='home')initializeReveals()"));
+assert.ok(app.includes("if(routeView==='admin')return;"));
+assert.ok(app.includes('if(!motionAllowed()||routeView==='));
+const planning=await readFile('site/assets/clinical-planning.webp');
+assert.equal(planning.subarray(0,4).toString(),'RIFF');
+assert.equal(planning.subarray(8,12).toString(),'WEBP');
+assert.ok(planning.equals(await readFile('vercel-public/assets/clinical-planning.webp')));
+console.log('Passed repeated directional scroll reveals, reversible image parallax, and optimized planning photo.');
+
 // Refresh regression: a slow content or media response must not paint intermediate UI.
 assert.match(html,/<script src="\.\/boot\.js"><\/script>/);
 assert.ok(html.includes('id="startupScreen"'));

@@ -243,18 +243,21 @@ html[data-site-booting] *,html[data-site-booting] *::before,html[data-site-booti
  .index-list.motion-selection .index-row.chosen,.filters.motion-selection button.selected,.detail-tabs.motion-selection button.selected{background:transparent}
  .index-list.motion-selection .index-row:not(.chosen):hover{background:#ffffff33}
  .index-list .index-row,.filters button,.detail-tabs button{transition:color .3s,background .3s,padding .45s var(--motion-ease)}
- /* Scroll choreography; visible content on the first frame stays visible. */
- .motion-reveal.ready:not(.visible){opacity:0;transform:translateY(35px)}
- .motion-reveal.ready.visible{opacity:1;transform:none;transition:opacity .85s var(--motion-ease),transform 1s var(--motion-ease);transition-delay:var(--reveal-delay,0s)}
+ /* Bidirectional scroll choreography; visible content on the first frame stays visible. */
+ @keyframes editorialScrollTitle{from{opacity:.4;translate:0 var(--reveal-heading-shift,16px)}to{opacity:1;translate:0 0}}
+ .motion-reveal.ready:not(.visible){opacity:0;transform:translateY(var(--reveal-shift,30px));transition:none}
+ .motion-reveal.ready.visible{opacity:1;transform:none;transition:opacity .62s var(--motion-ease),transform .82s var(--motion-ease);transition-delay:var(--reveal-delay,0s)}
  .motion-reveal.ready:focus-within{opacity:1;transform:none;transition:none}
  .motion-reveal.ready.visible:not(.curated-card):not(.procedure-card):not(.related-grid>a)>h2,
- .motion-reveal.ready.visible .section-head h2{animation:editorialText .95s var(--motion-ease) both}
+ .motion-reveal.ready.visible .section-head h2,.section-head.motion-reveal.ready.visible h2,.related h2.motion-reveal.ready.visible{animation:editorialScrollTitle .8s var(--motion-ease) both}
+ .journey-visual.motion-reveal .journey-photo-frame img{object-position:center calc(50% + var(--scroll-photo-offset,0%))}
+ .doctor-portrait.motion-reveal img{object-position:center calc(37% + var(--scroll-photo-offset,0%))}
  .motion-reveal.ready.visible.doctor-portrait img,.motion-reveal.ready.visible .journey-photo-frame img:not(.motion-old-photo):not(.motion-new-photo){animation:editorialPhoto 1.25s var(--motion-ease) both}
  .motion-reveal.ready.visible.curated-card img,.motion-reveal.ready.visible.procedure-card .card-image img,.motion-reveal.ready.visible.related-grid>a img{animation:editorialPhoto 1.05s var(--reveal-delay,0s) var(--motion-ease) both}
- .curated-card.motion-curated-in{animation:editorialCurated .8s var(--motion-delay,0s) var(--motion-ease) both}
- .curated-card.motion-curated-in img{animation:editorialPhoto 1s var(--motion-delay,0s) var(--motion-ease) both}
- .procedure-card:not(.static-card){animation-name:editorialCard;animation-duration:.72s;animation-timing-function:var(--motion-ease);animation-fill-mode:both}
- .procedure-card:not(.static-card) .card-image img{animation:editorialPhoto .95s var(--motion-ease) both}
+ .curated-card.motion-curated-in:not(.ready){animation:editorialCurated .8s var(--motion-delay,0s) var(--motion-ease) both}
+ .curated-card.motion-curated-in:not(.ready) img{animation:editorialPhoto 1s var(--motion-delay,0s) var(--motion-ease) both}
+ .procedure-card:not(.static-card):not(.ready){animation-name:editorialCard;animation-duration:.72s;animation-timing-function:var(--motion-ease);animation-fill-mode:both}
+ .procedure-card:not(.static-card):not(.ready) .card-image img{animation:editorialPhoto .95s var(--motion-ease) both}
  .journey-description.feature-change{animation:editorialRise .65s var(--motion-ease) both}
  .journey-marker.feature-change{animation:editorialSurface .65s var(--motion-spring) both}
  .journey-step strong,.journey-step small{transition:transform .5s var(--motion-ease)}
