@@ -80,11 +80,17 @@ assert.equal((await post(content,'/api/content',{action:'reset'},cookie)).status
 assert.deepEqual((await body(await content(request('/api/content')))).content,{});
 assert.equal((await enquiries(request('/api/enquiries'))).status,401);
 assert.equal((await enquiries(request('/api/enquiries',{headers:{'oai-authenticated-user-id':'forged'}}))).status,401);
-const callback={action:'submit',name:'QA test only',phone:'+1 202 555 0145',consent:true,website:''};
+const callback={action:'submit',name:'QA test only',phone:'+1 202 555 0145',age:32,preferredDate:'2026-12-05',concern:'Procedure consultation',consent:true,website:''};
+assert.equal((await post(content,'/api/content',{action:'save',patch:{acceptRequests:false}},cookie)).status,200);
 assert.equal((await post(enquiries,'/api/enquiries',callback)).status,503);
 assert.equal((await post(content,'/api/content',{action:'save',patch:{acceptRequests:true}},cookie)).status,200);
 assert.equal((await post(enquiries,'/api/enquiries',{...callback,consent:false})).status,400);
-assert.equal((await post(enquiries,'/api/enquiries',{...callback,concern:'Medical detail not allowed'})).status,400);
+assert.equal((await post(enquiries,'/api/enquiries',{...callback,concern:' '})).status,400);
+assert.equal((await post(enquiries,'/api/enquiries',{...callback,concern:'x'.repeat(201)})).status,400);
+assert.equal((await post(enquiries,'/api/enquiries',{...callback,age:-1})).status,400);
+assert.equal((await post(enquiries,'/api/enquiries',{...callback,preferredDate:'2026-12-00'})).status,400);
+assert.equal((await post(enquiries,'/api/enquiries',{...callback,preferredDate:'2026-11-30'})).status,400);
+assert.equal((await post(enquiries,'/api/enquiries',{...callback,medicalRecord:'not collected'})).status,400);
 assert.equal((await post(enquiries,'/api/enquiries',callback,null,{origin:'https://evil.example'})).status,403);
 assert.equal((await post(enquiries,'/api/enquiries',{...callback,website:'bot'})).status,202);
 assert.equal((await body(await enquiries(request('/api/enquiries',{headers:{cookie}})))).requests.length,0);
@@ -92,7 +98,7 @@ const accepted=await post(enquiries,'/api/enquiries',callback);
 assert.equal(accepted.status,202);assert.equal((await body(accepted)).accepted,true);
 assert.equal((await post(enquiries,'/api/enquiries',callback)).status,202);
 const rows=(await body(await enquiries(request('/api/enquiries',{headers:{cookie}})))).requests;
-assert.equal(rows.length,1);assert.equal(rows[0].name,'QA test only');assert.equal(rows[0].status,'New');assert.ok(rows[0].consentAt);
+assert.equal(rows.length,1);assert.equal(rows[0].name,'QA test only');assert.equal(rows[0].status,'New');assert.ok(rows[0].consentAt);assert.equal(rows[0].age,32);assert.equal(rows[0].preferredDate,'2026-12-05');assert.equal(rows[0].concern,'Procedure consultation');
 const id=rows[0].id;
 assert.equal((await post(enquiries,'/api/enquiries',{action:'status',id,status:'Contacted'})).status,401);
 assert.equal((await post(enquiries,'/api/enquiries',{action:'status',id,status:'Contacted'},cookie)).status,200);
@@ -105,7 +111,7 @@ assert.equal((await enquiries(request('/api/enquiries'))).status,401);
 const detailHtml=await readFile('vercel-public/procedures/rhinoplasty.html','utf8');
 assert.ok(detailHtml.includes('<h1>Rhinoplasty</h1>')&&detailHtml.includes('rel="canonical"')&&detailHtml.includes('og:title'));
 assert.equal((await readFile('vercel-public/sitemap.xml','utf8')).split('<loc>').length,13);
-assert.ok(html.includes('bookingConsent')&&!html.includes('bookingAge')&&!html.includes('bookingConcern'));
+for(const id of ['bookingConsent','bookingAge','bookingConcern','bookingDate'])assert.ok(html.includes(id)&&detailHtml.includes(id));
 // Both independent consultation actions are present and the direct chat does not submit form data.
 for(const page of [html,detailHtml]){
  assert.match(page,/<button id="bookingSubmit"[^>]*type="submit">Book Appointment<\/button>/);
@@ -114,18 +120,31 @@ for(const page of [html,detailHtml]){
 const app=await readFile('site/app.js','utf8');
 const bookingCode=app.slice(app.indexOf('function syncBookingMode(){'),app.indexOf('function resetBooking(){'))+
  app.slice(app.indexOf('bookingForm.onsubmit=async e=>{'),app.indexOf("dialog.addEventListener('close'"));
-const opened=[],posted=[],elements=Object.fromEntries(['#bookingConsent','#bookingSubmit','#bookingIntro','#bookingConsentText','#bookingDataNote','#bookingWebsite'].map(id=>[id,{}]));
-elements['#bookingConsent'].checked=true;elements['#bookingWebsite'].value='';
+const opened=[],posted=[],elements=Object.fromEntries(['#bookingConsent','#bookingSubmit','#bookingIntro','#bookingConsentText','#bookingDataNote','#bookingWebsite','#bookingAge','#bookingDate','#bookingConcern'].map(id=>[id,{}]));
+elements['#bookingConsent'].checked=true;elements['#bookingWebsite'].value='';elements['#bookingAge'].value='32';elements['#bookingDate'].value='2026-12-05';elements['#bookingConcern'].value='Procedure consultation';
 const mockBookingForm={reportValidity:()=>true,reset:()=>{}};
 const ctx={settings:{acceptRequests:false,profile:{phone:'+91 98778 58039'}},bookingMode:false,bookingBusy:false,$:id=>elements[id],bookingName:{value:'Test visitor'},bookingPhone:{value:'+1 202 555 0145'},bookingForm:mockBookingForm,bookingMessage:{classList:{add(){},remove(){}}},window:{open:(url)=>opened.push(url)},mediaRequest:async(url,options)=>{posted.push([url,JSON.parse(options.body)]);return{message:'Request received'}}};
 runInNewContext(bookingCode+'syncBookingMode()',ctx);
 assert.equal(elements['#bookingSubmit'].textContent,'Book Appointment');
 await mockBookingForm.onsubmit({preventDefault(){}});
-assert.equal(opened.length,1);assert.equal(new URL(opened[0]).hostname,'wa.me');assert.match(new URL(opened[0]).searchParams.get('text'),/Name: Test visitor/);
+assert.equal(opened.length,0);assert.equal(elements['#bookingSubmit'].disabled,true);
 assert.equal(posted.length,0);
 ctx.settings.acceptRequests=true;runInNewContext('syncBookingMode()',ctx);
 await mockBookingForm.onsubmit({preventDefault(){}});
-assert.equal(opened.length,1);assert.equal(posted.length,1);assert.equal(posted[0][0],'/api/enquiries');assert.equal(posted[0][1].consent,true);assert.equal(elements['#bookingSubmit'].textContent,'Book Appointment');
+assert.equal(opened.length,0);assert.equal(posted.length,1);assert.equal(posted[0][0],'/api/enquiries');assert.equal(posted[0][1].consent,true);assert.equal(posted[0][1].age,32);assert.equal(posted[0][1].preferredDate,'2026-12-05');assert.equal(posted[0][1].concern,'Procedure consultation');assert.equal(elements['#bookingSubmit'].textContent,'Book Appointment');
+// Verify absent activation setting accepts requests, optional fields and persists across handler instances.
+const freshStore=new MockBlob();const freshEnquiries=createEnquiryHandler(freshStore,env,()=>Date.parse('2026-12-01T12:00:00Z'));
+assert.equal((await post(freshEnquiries,'/api/enquiries',{...callback,age:null,preferredDate:null})).status,202);
+const freshRows=(await body(await freshEnquiries(request('/api/enquiries',{headers:{cookie}})))).requests;assert.equal(freshRows[0].age,null);assert.equal(freshRows[0].preferredDate,null);
+// Verify the administrator details renderer receives and escapes all saved fields.
+const adminCode=await readFile('site/admin.js','utf8');
+const adminFields=Object.fromEntries(['#adAppointmentTable','#adAppointmentSearch','#adAppointmentFilter','#adEnquiryDetail','#adCloseDetail','#adSaveStatus','#adDeleteRequest'].map(id=>[id,{}]));
+adminFields['#adEnquiryDetail'].scrollIntoView=()=>{};
+const safeEscape=value=>String(value??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const adminContext={appointmentRows:[{...rows[0],concern:'A brief <example>'}],selectedEnquiryId:rows[0].id,$:id=>adminFields[id],esc:safeEscape,appointmentDate:()=> '1 Dec 2026',preferredAppointmentDate:value=>value||'Not specified',allStatuses:['New'],adSelect:()=>'',adLink:()=>'',adButton:()=>''};
+runInNewContext(adminCode.slice(adminCode.indexOf('function bindAppointments(){'),adminCode.indexOf('function homepageMarkup(){'))+'bindAppointments()',adminContext);
+const adminDetail=adminFields['#adEnquiryDetail'].innerHTML;
+for(const field of ['Patient age','32','2026-12-05','A brief &lt;example&gt;','+1 202 555 0145'])assert.ok(adminDetail.includes(field));
 console.log('Passed separate appointment request and direct WhatsApp chat controls in both booking modes.');
 console.log('Passed persistent content merges, launch SEO assets, private consultation inbox, consent, duplicate suppression, rate limits, authorization, status updates and deletion.');
 

@@ -98,7 +98,17 @@ export function createContentHandler(store,env=process.env){
 const emptyInbox=()=>({requests:[],rate:{},daily:{}});
 const publicAck={accepted:true,message:'Thank you. Your consultation request has been received. The practice team can contact you to arrange an appointment.'};
 const MAX_REQUESTS=1000;
-// No medical information or patient history accepted; records visible only to authenticated administrators.
+function preferredDate(value,now){
+ if(value===null||value===undefined||value==='')return null;
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))invalid();
+ const date=new Date(value+'T00:00:00Z');
+ if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==value)invalid();
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
+ if(value<today)throw new Issue('Please choose today or a future preferred date.');
+ return value;
+}
+// Minimal appointment intake only; no detailed history or medical documents.
+// The brief consultation concern may contain sensitive information and is private to authorised administrators.
 // Raw network addresses are never stored. A short-lived server-derived digest limits repeated submissions.
 export function createEnquiryHandler(store,env=process.env,clock=()=>Date.now()){
  return async request=>{
@@ -115,12 +125,14 @@ export function createEnquiryHandler(store,env=process.env,clock=()=>Date.now())
    const body=await requestJson(request,4096);
    if(body.action==='submit'){
     const {value:liveContent}=await read(store,CONTENT,auth,{});
-    if(liveContent.acceptRequests!==true)return response({error:'Online callback requests are not enabled. Please contact the clinic directly.'},503);
+    if(liveContent.acceptRequests===false)return response({error:'Online appointment requests are paused. Please contact the clinic directly.'},503);
     // Honeypot is intentionally acknowledged without storage.
     if(body.website)return response(publicAck,202);
-    if(Object.keys(body).some(k=>!['action','name','phone','consent','website'].includes(k))||body.consent!==true)invalid();
+    if(Object.keys(body).some(k=>!['action','name','phone','age','preferredDate','concern','consent','website'].includes(k))||body.consent!==true)invalid();
     const name=string(body.name,100),contact=phone(body.phone);
     const now=clock(), createdAt=new Date(now).toISOString(), tenMinutes=600000, bucket=Math.floor(now/tenMinutes), day=createdAt.slice(0,10);
+    const age=body.age===null||body.age===undefined?null:number(body.age,0,120);
+    const date=preferredDate(body.preferredDate,now),concern=string(body.concern,200,{multiline:true});
     const addr=request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim()||'';
     const rateKey=addr?createHmac('sha256',env.ADMIN_ACCESS_KEY.trim()).update('consultation-rate:'+bucket+':'+addr).digest('hex'):null;
     const output=await alter(store,INBOX,auth,emptyInbox(),state=>{
@@ -130,7 +142,7 @@ export function createEnquiryHandler(store,env=process.env,clock=()=>Date.now())
      const rate=state.rate?.bucket===bucket?state.rate:{bucket,counts:{}};
      if(daily.count>=250||rateKey&&(rate.counts[rateKey]||0)>=8)throw new Issue('Too many requests. Please call the clinic or try again later.',429);
      if(requests.length>=MAX_REQUESTS)throw new Issue('The callback inbox is full. Please call the clinic directly.',503);
-     const row={id:randomUUID(),name,phone:contact.display,createdAt,consentAt:createdAt,status:'New'};
+     const row={id:randomUUID(),name,phone:contact.display,age,preferredDate:date,concern,createdAt,consentAt:createdAt,status:'New'};
      const next={requests:[row,...requests],daily:{date:day,count:daily.count+1},rate:{bucket,counts:{...rate.counts,...(rateKey?{[rateKey]:(rate.counts[rateKey]||0)+1}:{})}}};
      return {changed:true,value:next,output:publicAck};
     });

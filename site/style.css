@@ -144,6 +144,21 @@ dialog{width:min(530px,calc(100% - 26px));border:none;border-radius:20px;backgro
 #bookingForm .booking-chat svg{width:21px;height:21px;flex:none}
 #bookingForm .booking-chat:hover{background:#e3f5e9;border-color:#36965b;box-shadow:0 5px 16px #18653c14}
 @media(max-width:520px){#bookingForm .booking-actions{margin-top:16px;gap:8px}#bookingForm .booking-actions .booking-submit,#bookingForm .booking-chat{min-height:48px}#bookingDialog .booking-phone{margin-top:14px;padding-top:12px}}
+/* Structured appointment intake: matching the reference while keeping the SS Aesthetics palette. */
+#bookingDialog{width:min(528px,calc(100% - 24px));padding:25px 28px 22px}
+#bookingDialog .booking-header{margin-bottom:17px}
+#bookingForm label{margin:12px 0 7px;font-size:13px}
+#bookingForm .booking-input{background:#f8f7f8;border-color:#e4dfe1}
+#bookingForm .booking-input input{height:47px;font-size:15px}
+#bookingForm #bookingConcern{min-height:82px;max-height:140px;background:#f8f7f8;font-size:14px;line-height:1.45;border-color:#e4dfe1}
+#bookingForm .booking-hint{font-size:11px;line-height:1.4;color:var(--muted);margin-top:4px}
+#bookingForm .booking-consent{margin:13px 0 5px;font-size:11px}
+#bookingForm .booking-actions{margin-top:15px;gap:8px}
+#bookingForm .booking-actions .booking-submit,#bookingForm .booking-chat{min-height:48px}
+#bookingForm .booking-preview{font-size:11px;margin-top:9px}
+#bookingDialog .booking-phone{margin-top:12px;padding-top:12px}
+#bookingMessage:not([hidden]):not(.booking-error){background:#edf8f0;color:#18653c}
+@media(max-width:520px){#bookingDialog{padding:21px 18px 17px}#bookingDialog .booking-header{margin-bottom:12px}#bookingForm .booking-input input{height:44px}#bookingForm .booking-field-row{gap:10px}#bookingForm #bookingConcern{min-height:74px}#bookingForm .booking-actions{margin-top:12px}}
 .privacy-dialog{width:min(640px,calc(100% - 28px));max-height:90dvh;padding:34px;border-radius:16px;overflow:auto}
 .privacy-dialog h2{font-size:43px;margin:8px 0 20px}.privacy-dialog p:not(.eyebrow){font-size:15px;line-height:1.65;margin:0 0 15px}.privacy-dialog .button{margin-top:8px}
 .seo-procedure-links{margin-top:24px;font-size:11px;line-height:1.8;color:#cfa9b7;border-top:1px solid #573141;padding-top:15px}

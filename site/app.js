@@ -14,7 +14,7 @@ const procedures=[
 ];
 
 const BASE=procedures.map(p=>({...p}));
-const defaultSettings={title:'Artistry\nmeets\nanatomy.',copy:'Plastic, aesthetic and reconstructive surgery. Care centred on you.',feature:0,interval:10,edits:{},heroImages:{},popupEnabled:true,popupDelay:3,acceptRequests:false,profile:{role:'Senior Consultant — Plastic & Aesthetic Surgery',bio:'MBBS, MS (General Surgery), DrNB (Plastic Surgery). With international fellowship training in plastic, reconstructive and facial aesthetic surgery, Dr. Sharma practises at Shalby Hospital, Mohali.',clinic:'Shalby Hospital, Mohali',phone:'+91 98778 58039'},faqs:[]};
+const defaultSettings={title:'Artistry\nmeets\nanatomy.',copy:'Plastic, aesthetic and reconstructive surgery. Care centred on you.',feature:0,interval:10,edits:{},heroImages:{},popupEnabled:true,popupDelay:3,acceptRequests:true,profile:{role:'Senior Consultant — Plastic & Aesthetic Surgery',bio:'MBBS, MS (General Surgery), DrNB (Plastic Surgery). With international fellowship training in plastic, reconstructive and facial aesthetic surgery, Dr. Sharma practises at Shalby Hospital, Mohali.',clinic:'Shalby Hospital, Mohali',phone:'+91 98778 58039'},faqs:[]};
 const features=[
  {category:'Face',id:'rhinoplasty',photo:'editorial-face-assessment.webp',inset:'clinical-rhinoplasty.webp',alt:'Illustrative rhinoplasty consultation and nasal profile assessment'},
  {category:'Body',id:'liposuction',photo:'editorial-body-assessment.webp',inset:'clinical-liposuction.webp',alt:'Illustrative body-contouring consultation with an anatomical model'},
@@ -117,7 +117,7 @@ function applySharedImages(){
 }
 function applyPublishedContent(content){
  settings=mergePublishedContent(content);
- if(!dialog.open)syncBookingMode();
+ syncBookingMode();
  setHeading();renderFAQs();applyProfile();applySharedImages();
  if(routeView==='home')showSlide(settings.feature,false);
 }
@@ -143,14 +143,15 @@ $('.menu-toggle').onclick=()=>{const open=$('.nav').classList.toggle('open');$('
 const dialog=$('#bookingDialog'), bookingForm=$('#bookingForm'), bookingName=$('#bookingName'), bookingPhone=$('#bookingPhone'), bookingMessage=$('#bookingMessage');
 let bookingAutoTimer=null, bookingPresented=false, bookingBusy=false, bookingMode=false;try{bookingPresented=sessionStorage.getItem('ss-booking-presented')==='1'}catch{}
 function syncBookingMode(){
- bookingMode=settings.acceptRequests===true;
- if(!bookingBusy)$('#bookingSubmit').textContent='Book Appointment';
- $('#bookingIntro').textContent=bookingMode?'Leave your contact details for a consultation callback':'Connect with the practice for a consultation';
- $('#bookingConsentText').textContent=bookingMode?'I am an adult or the patient’s parent/guardian and agree to be contacted about this request.':'I am an adult or the patient’s parent/guardian and agree to share these details with the practice via WhatsApp.';
- $('#bookingDataNote').textContent=bookingMode?'Book Appointment sends your request to the authorised practice team. Chat on WhatsApp opens a direct chat without submitting this form.':'Book Appointment opens a pre-filled appointment request in WhatsApp; Chat on WhatsApp opens a direct chat without using this form. The website does not save your details.';
+ bookingMode=settings.acceptRequests!==false;
+ if(!bookingBusy){$('#bookingSubmit').textContent='Book Appointment';$('#bookingSubmit').disabled=!bookingMode;}
+ $('#bookingIntro').textContent='Quick & easy plastic surgery consultation';
+ $('#bookingConsentText').textContent='I am an adult or the patient’s parent/guardian and agree to share these details with the practice to arrange a consultation.';
+ $('#bookingDataNote').textContent=bookingMode?'The practice will contact you to confirm availability. Your request is stored in the private appointment inbox.':'Online appointment requests are paused. Please use Chat on WhatsApp or call the clinic directly.';
 }
+function bookingToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
 function resetBooking(){
- bookingForm.reset();bookingName.setCustomValidity('');bookingPhone.setCustomValidity('');bookingMessage.textContent='';bookingMessage.hidden=true;bookingMessage.classList.remove('booking-error');$('#bookingSubmit').hidden=false;$('#bookingSubmit').disabled=false;syncBookingMode();
+ bookingForm.reset();bookingName.setCustomValidity('');bookingPhone.setCustomValidity('');$('#bookingConcern').setCustomValidity('');$('#bookingDate').min=bookingToday();bookingMessage.textContent='';bookingMessage.hidden=true;bookingMessage.classList.remove('booking-error');$('#bookingSubmit').hidden=false;syncBookingMode();
 }
 function openBooking(auto=false){
  if(dialog.open||routeView==='admin')return;
@@ -167,6 +168,7 @@ function scheduleBookingPopup(){
 }
 bookingName.addEventListener('input',()=>bookingName.setCustomValidity(''));
 bookingPhone.addEventListener('input',()=>bookingPhone.setCustomValidity(''));
+$('#bookingConcern').addEventListener('input',()=>$('#bookingConcern').setCustomValidity(''));
 document.addEventListener('click',e=>{if(e.target.closest('[data-book]')&&!dialog.open)openBooking();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleBookingPopup();});
 window.addEventListener('hashchange',scheduleBookingPopup);
@@ -176,21 +178,18 @@ bookingForm.onsubmit=async e=>{
  if(!name){bookingName.setCustomValidity('Please enter your full name.');bookingName.reportValidity();return;}
  if(!/^\+?[0-9 ()-]+$/.test(number)||digits.length<7||digits.length>15||/^([0-9])\1+$/.test(digits)){bookingPhone.setCustomValidity('Please enter a valid contact number.');bookingPhone.reportValidity();return;}
  if(!bookingForm.reportValidity())return;
+ const concern=$('#bookingConcern').value.trim();
+ if(!concern){$('#bookingConcern').setCustomValidity('Please enter a brief consultation concern.');$('#bookingConcern').reportValidity();return;}
  if(!bookingMode){
-  const digits=String(settings.profile.phone).replace(/\D/g,'');
-  const message='Hello, I would like to arrange a consultation with Dr. Samik Sharma.\nName: '+name+'\nContact: '+number;
-  const dest='https://wa.me/'+digits+'?text='+encodeURIComponent(message);
-  // Only the visitor can send the actual WhatsApp message.
-  window.open(dest,'_blank','noopener,noreferrer');
-  bookingMessage.textContent='Review your appointment request in WhatsApp and tap send there. If WhatsApp did not open, call the clinic directly.';bookingMessage.classList.remove('booking-error');bookingMessage.hidden=false;
-  bookingForm.reset();return;
+  bookingMessage.textContent='Online appointment requests are paused. Please use Chat on WhatsApp or call the clinic directly.';bookingMessage.classList.add('booking-error');bookingMessage.hidden=false;return;
  }
+ const age=$('#bookingAge').value===''?null:Number($('#bookingAge').value),preferredDate=$('#bookingDate').value||null;
  const b=$('#bookingSubmit');bookingBusy=true;b.disabled=true;b.textContent='Sending request…';bookingMessage.hidden=true;
  try{
-  const data=await mediaRequest('/api/enquiries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'submit',name,phone:number,consent:$('#bookingConsent').checked,website:$('#bookingWebsite').value})});
+  const data=await mediaRequest('/api/enquiries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'submit',name,phone:number,age,preferredDate,concern,consent:$('#bookingConsent').checked,website:$('#bookingWebsite').value})});
   bookingForm.reset();bookingMessage.textContent=data.message||'Your request has been received.';bookingMessage.classList.remove('booking-error');bookingMessage.hidden=false;b.hidden=true;
  }catch(err){bookingMessage.textContent=err.message+' You can also contact the clinic directly.';bookingMessage.classList.add('booking-error');bookingMessage.hidden=false;}
- finally{bookingBusy=false;b.disabled=false;b.textContent='Book Appointment'}
+ finally{bookingBusy=false;b.disabled=!bookingMode;b.textContent='Book Appointment'}
 };
 dialog.addEventListener('close',()=>{if(!bookingBusy)resetBooking()});
 dialog.onclick=e=>{if(e.target===dialog&&!bookingBusy)dialog.close()};
