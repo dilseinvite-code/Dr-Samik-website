@@ -187,6 +187,13 @@ assert.ok(style.includes('bottom:calc(var(--mobile-bottom-h) + 12px)'));
 assert.ok(app.includes("'[data-clinic-whatsapp]'"));
 console.log('Passed floating WhatsApp chat link, public routes, modal/admin exclusion and mobile spacing.');
 
+// The procedure-edit title and arrow controls occupy separate grid areas on
+// small screens. Retain the space at the hidden break so words never merge.
+assert.match(html,/Surgery,<br><em>thoughtfully<br> considered\.<\/em>/);
+assert.match(style,/grid-template-areas:"label controls" "title title"/);
+assert.match(style,/\.curated-heading h2\{\s*grid-area:title;width:100%;max-width:none;min-width:0;/);
+assert.match(style,/\.curated-heading h2>br\{display:inline\}/);
+assert.match(style,/\.curated-heading h2 em br\{display:none\}/);
 console.log('Passed phone navigation, mobile booking viewport, swipeable procedure layout, detail-tab scrolling and private-inbox card labels.');
 
 // Bidirectional scroll animation resets only offscreen, and replays on re-entry.

@@ -401,8 +401,6 @@ html[data-site-booting] *,html[data-site-booting] *::before,html[data-site-booti
  .index-feature h3{font-size:clamp(27px,7.5vw,35px);max-width:100%;overflow-wrap:anywhere}
  .index-feature .text-link{min-height:36px;display:inline-flex;align-items:center;font-size:14px}
  .curated{padding:29px 0 32px;overflow:hidden}
- .curated-heading{gap:10px 12px;align-items:end;padding-bottom:18px}
- .curated h2{font-size:clamp(39px,10vw,50px);max-width:245px;min-width:0}
  .curated-controls{gap:6px;flex:none;margin-top:0}
  .curated-controls button{width:44px;height:44px;font-size:25px}
  .curated-controls span{display:block;font-size:10px;margin-left:2px}
@@ -515,6 +513,28 @@ html[data-site-booting] *,html[data-site-booting] *::before,html[data-site-booti
 
 @media(max-width:900px) and (orientation:landscape){
  .content-width{width:calc(100% - max(var(--mobile-gutter),env(safe-area-inset-left,0px)) - max(var(--mobile-gutter),env(safe-area-inset-right,0px)))}
+}
+
+/* Keep the procedure-edit headline in its own full-width row on touch layouts.
+   The first desktop line break remains; the italic phrase wraps at a real space. */
+@media (max-width:900px){
+ .curated{display:block;min-width:0;overflow:hidden}
+ .curated-heading{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"label controls" "title title";
+  align-items:center;gap:10px 12px;padding:0 0 18px;min-width:0
+ }
+ .curated-heading .eyebrow{grid-area:label;min-width:0;line-height:1.35}
+ .curated-heading h2{
+  grid-area:title;width:100%;max-width:none;min-width:0;
+  font-size:clamp(36px,9.4vw,50px);line-height:1.04;
+  letter-spacing:-.045em;margin:0;overflow-wrap:anywhere
+ }
+ .curated-heading h2>br{display:inline}
+ .curated-heading h2 em{margin-left:0}
+ .curated-heading h2 em br{display:none}
+ .curated-heading .curated-controls{grid-area:controls;justify-self:end;gap:6px;margin:0}
+ .curated-heading .curated-controls button{width:44px;height:44px;font-size:25px}
 }
 
 /* Floating direct chat — available throughout public pages, away from booking controls. */
