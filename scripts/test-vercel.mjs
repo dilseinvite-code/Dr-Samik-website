@@ -183,9 +183,11 @@ for(const fragment of ['viewport','safe-area-inset-bottom','scroll-snap-type:x m
 assert.ok(adminStyle.includes('.ad-table td[data-label]::before'));
 assert.match(style,/\.floating-whatsapp\s*\{[^}]*position:fixed/);
 assert.match(style,/body\.admin-mode \.floating-whatsapp,body:has\(dialog\[open\]\) \.floating-whatsapp\{display:none\}/);
-assert.ok(style.includes('bottom:calc(var(--mobile-bottom-h) + 12px)'));
+assert.match(style,/@media\(max-width:900px\)\{\s*\.floating-whatsapp\{display:none\}\s*\}/);
+assert.match(style,/\.mobile-actions\{display:grid;position:fixed;/);
+assert.match(html,/<div class="mobile-actions"><button data-book>Book consultation<\/button><a[^>]*data-clinic-whatsapp[^>]*>WhatsApp<\/a><\/div>/);
 assert.ok(app.includes("'[data-clinic-whatsapp]'"));
-console.log('Passed floating WhatsApp chat link, public routes, modal/admin exclusion and mobile spacing.');
+console.log('Passed desktop floating WhatsApp, single mobile WhatsApp action, public routes and modal/admin exclusion.');
 
 // The procedure-edit title and arrow controls occupy separate grid areas on
 // small screens. Retain the space at the hidden break so words never merge.

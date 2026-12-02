@@ -558,9 +558,9 @@ body.admin-mode .floating-whatsapp,body:has(dialog[open]) .floating-whatsapp{dis
  .floating-whatsapp:hover{background:#106e42;transform:translateY(-3px);box-shadow:0 9px 25px #123e3252}
  .floating-whatsapp:hover .floating-whatsapp-label{opacity:1;visibility:visible;transform:translate(0,-50%)}
 }
+/* The fixed mobile action bar already provides WhatsApp; avoid a duplicate overlay. */
 @media(max-width:900px){
- .floating-whatsapp{width:54px;height:54px;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(var(--mobile-bottom-h) + 12px)}
- .floating-whatsapp svg{width:29px;height:29px}
+ .floating-whatsapp{display:none}
 }
 @media(prefers-reduced-motion:reduce){
  .floating-whatsapp,.floating-whatsapp-label{transition:none!important;animation:none!important}
