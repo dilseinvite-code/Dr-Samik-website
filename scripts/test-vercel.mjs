@@ -189,6 +189,35 @@ assert.match(html,/<div class="mobile-actions"><button data-book>Book consultati
 assert.ok(app.includes("'[data-clinic-whatsapp]'"));
 console.log('Passed desktop floating WhatsApp, single mobile WhatsApp action, public routes and modal/admin exclusion.');
 
+// The consultation location follows the FAQ and uses the exact supplied pin.
+// Keep the map lazy, navigation accessible, and the CSP scoped to Google Maps.
+const locationMarkup=html.match(/<section id="location"[\s\S]*?<\/section>/)?.[0];
+assert.ok(locationMarkup);
+assert.ok(html.indexOf('id="faqs"')<html.indexOf('id="location"')&&html.indexOf('id="location"')<html.indexOf('id="contact"'));
+assert.match(locationMarkup,/Phase 9, Sector 63, S\.A\.S\. Nagar/);
+const mapSrc=locationMarkup.match(/<iframe[^>]+src="([^"]+)"/)?.[1].replaceAll('&amp;','&');
+const mapUrl=new URL(mapSrc);
+assert.equal(mapUrl.origin,'https://www.google.com');
+assert.equal(mapUrl.searchParams.get('q'),'30.6921605,76.7331561');
+assert.equal(mapUrl.searchParams.get('output'),'embed');
+assert.match(locationMarkup,/<iframe[^>]+title="[^"]+"[^>]+loading="lazy"/);
+const directionsUrl=new URL(locationMarkup.match(/href="(https:\/\/www\.google\.com\/maps\/dir\/[^"]+)"/)[1].replaceAll('&amp;','&'));
+assert.equal(directionsUrl.searchParams.get('api'),'1');
+assert.equal(directionsUrl.searchParams.get('destination'),'30.6921605,76.7331561');
+assert.match(locationMarkup,/0x390fed000e863061:0x33320bf38bbffffd/);
+assert.match(locationMarkup,/data-clinic-call/);
+assert.match(locationMarkup,/data-book>Book consultation<\/button>/);
+assert.match(style,/\.location-layout\{grid-template-columns:minmax\(0,1fr\);gap:16px\}/);
+const vercelConfig=JSON.parse(await readFile('vercel.json','utf8'));
+const csp=vercelConfig.headers[0].headers.find(h=>h.key==='Content-Security-Policy').value;
+assert.ok(csp.includes('frame-src https://www.google.com https://maps.google.com;'));
+assert.ok(csp.includes("frame-ancestors 'none';"));
+assert.ok(html.includes('The embedded location map is supplied by Google Maps'));
+const builtHome=await readFile('vercel-public/index.html','utf8');
+assert.ok(builtHome.includes(locationMarkup));
+console.log('Passed hospital location placement, exact Google Maps pin and directions, booking action, mobile layout and map security policy.');
+
+
 // The procedure-edit title and arrow controls occupy separate grid areas on
 // small screens. Retain the space at the hidden break so words never merge.
 assert.match(html,/Surgery,<br><em>thoughtfully<br> considered\.<\/em>/);
