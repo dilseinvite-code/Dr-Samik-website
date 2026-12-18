@@ -285,7 +285,7 @@ for(const name of refreshedVisuals){
  visualBytes+=asset.length;
 }
 assert.ok(visualBytes<1_800_000);
-assert.match(html,/Illustrative clinical imagery; not actual patients, procedures or outcomes/);
+assert.match(html,/Procedure illustrations do not depict actual patients or outcomes/);
 console.log('Passed all 18 refreshed editorial assets, built-in image references, visual size budget and illustration disclosure.');
 
 
@@ -360,3 +360,21 @@ console.log('Passed refresh-to-top, preserved deep links, single-render startup,
 console.log('Passed persistent content merges, launch SEO assets, private consultation inbox, consent, duplicate suppression, rate limits, authorization, status updates and deletion.');
 
 console.log('Passed Vercel build, fail-closed admin session, forged credentials, same-origin enforcement, upload and private/public image delivery, placement restoration, concurrent saves, and logout.');
+
+// Authentic practice film and the editorial gallery ship together with their poster fallbacks.
+const motionCode=await readFile('site/practice-motion.js','utf8');
+assert.match(html,/<video id="heroFilm" muted loop playsinline preload="none"/);
+assert.ok(html.indexOf('id="practice"') > html.indexOf('id="procedures"'));
+assert.ok(html.indexOf('id="practice"') < html.indexOf('id="journey"'));
+assert.match(html,/data-practice-film="team"/);
+assert.match(html,/data-practice-film="surgeon"/);
+assert.match(motionCode,/prefers-reduced-motion: no-preference/);
+assert.match(motionCode,/saveData/);
+assert.match(motionCode,/film\.pause\(\)/);
+assert.match(motionCode,/modal\.showModal\(\)/);
+for(const name of ['practice-team.mp4','practice-surgeon.mp4','practice-team.webp','practice-surgeon.webp','practice-portrait.webp','practice-conference.webp']){
+ const source=await readFile('site/assets/'+name);
+ assert.ok(source.length<450_000);
+ assert.ok(source.equals(await readFile('vercel-public/assets/'+name)));
+}
+console.log('Passed real-media gallery, film accessibility and mobile/performance fallbacks.');

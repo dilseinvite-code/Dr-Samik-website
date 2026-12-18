@@ -14,9 +14,9 @@ const procedures=[
 ];
 
 const BASE=procedures.map(p=>({...p}));
-const defaultSettings={title:'Artistry\nmeets\nanatomy.',copy:'Plastic, aesthetic and reconstructive surgery. Care centred on you.',feature:0,interval:10,edits:{},heroImages:{},popupEnabled:true,popupDelay:4,acceptRequests:true,profile:{role:'Senior Consultant — Plastic & Aesthetic Surgery',bio:'MBBS, MS (General Surgery), DrNB (Plastic Surgery). With international fellowship training in plastic, reconstructive and facial aesthetic surgery, Dr. Sharma practises at Shalby Hospital, Mohali.',clinic:'Shalby Hospital, Mohali',phone:'+91 98778 58039'},faqs:[]};
+const defaultSettings={title:'The precision\nbehind\nevery procedure.',copy:'Plastic, aesthetic and reconstructive surgery, with an individual approach to every patient.',feature:0,interval:10,edits:{},heroImages:{},popupEnabled:true,popupDelay:4,acceptRequests:true,profile:{role:'Senior Consultant — Plastic & Aesthetic Surgery',bio:'MBBS, MS (General Surgery), DrNB (Plastic Surgery). With international fellowship training in plastic, reconstructive and facial aesthetic surgery, Dr. Sharma practises at Shalby Hospital, Mohali.',clinic:'Shalby Hospital, Mohali',phone:'+91 98778 58039'},faqs:[]};
 const features=[
- {category:'Face',id:'rhinoplasty',photo:'editorial-face-assessment.webp',inset:'clinical-rhinoplasty.webp',alt:'Illustrative rhinoplasty consultation and nasal profile assessment'},
+ {category:'Face',id:'rhinoplasty',photo:'practice-team.webp',inset:'clinical-rhinoplasty.webp',alt:'Illustrative rhinoplasty consultation and nasal profile assessment'},
  {category:'Body',id:'liposuction',photo:'editorial-body-assessment.webp',inset:'clinical-liposuction.webp',alt:'Illustrative body-contouring consultation with an anatomical model'},
  {category:'Reconstructive',id:'burns-reconstruction',photo:'editorial-reconstructive-assessment.webp',inset:'clinical-burn-reconstruction.webp',alt:'Illustrative assessment of healed burn scarring and forearm movement'},
  {category:'Hair & skin',id:'hair-transplant',photo:'editorial-hair-assessment.webp',inset:'clinical-fue.webp',alt:'Illustrative scalp and hairline assessment for FUE hair restoration'}
@@ -31,6 +31,9 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const DEFAULT_FAQS=$$('#faqs .faq-list details').map(d=>({q:d.querySelector('summary').textContent,a:d.querySelector('p').textContent}));
 defaultSettings.faqs=DEFAULT_FAQS;
 function mergePublishedContent(content={}){
+ content={...content};
+ if(content.title==='Artistry\nmeets\nanatomy.')delete content.title;
+ if(content.copy==='Plastic, aesthetic and reconstructive surgery. Care centred on you.')delete content.copy;
  return {...defaultSettings,...content,edits:content.edits||{},heroImages:{},profile:{...defaultSettings.profile,...content.profile},faqs:content.faqs||DEFAULT_FAQS.map(f=>({...f}))};
 }
 let settings=mergePublishedContent(),contentState='loading',contentFailure='',siteReady=false;
@@ -167,9 +170,15 @@ function renderDetail(p,animate=true){
 function applySharedImages({animate=siteReady,detail=true}={}){
  applyEdits();renderCurated(animate);renderGrid(animate);showSlide(activeSlide,false);
  swapEditorialImage($('#journeyPhoto'),mediaUrl(placement('journey|'+selectedStep,null,journeyStages[selectedStep].photo)),journeyStages[selectedStep].alt,false);
- const theatre=$('.hero-clinical img'),doctor=$('.doctor-portrait img');
- if(theatre){theatre.src=mediaUrl(placement('section|theatre',null,'clinical-theatre.webp'));if(siteMedia.placements['section|theatre'])theatre.alt='Surgical care image'}
- if(doctor){doctor.src=mediaUrl(placement('section|doctor',null,'doctor.webp'));doctor.alt='Dr. Samik Sharma'}
+ const practiceImages=[
+  ['#practiceTeamPoster','section|theatre','practice-team.webp'],
+  ['#practiceSurgeonPoster','section|practice-surgeon','practice-surgeon.webp'],
+  ['#practiceConferencePoster','section|practice-conference','practice-conference.webp'],
+  ['.doctor-portrait img','section|doctor','practice-portrait.webp'],
+  ['#cinemaPortrait','section|doctor','practice-portrait.webp']
+ ];
+ for(const [selector,key,fallback] of practiceImages){const img=$(selector);if(img)img.src=mediaUrl(placement(key,null,fallback))}
+ document.dispatchEvent(new Event('practice-media-ready'));
  const logo=mediaUrl(placement('section|logo',null,'ss-aesthetics-logo.svg'));$$('.brand-logo,.ad-brand-mark').forEach(el=>el.src=logo);
  $('link[rel="icon"]').href=logo;
  if(detail&&routeView==='detail'&&activeProcedure){const id=activeProcedure.id,tab=Number($('.detail-tabs .selected')?.dataset?.tab||0);renderDetail(getProcedure(id));selectDetailTab(tab)}

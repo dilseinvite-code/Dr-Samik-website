@@ -1,6 +1,10 @@
 'use strict';
 /* Protected practice workspace. Content and contact requests are stored server-side. */
 const builtInMedia=[
+ ['practice-team.webp','Real operating theatre','Clinical','Surgical care'],
+ ['practice-surgeon.webp','Real surgeon at work','Clinical','Surgical care'],
+ ['practice-conference.webp','Academic conference','Profile','Practice gallery'],
+ ['practice-portrait.webp','Dr. Samik Sharma in blue scrubs','Profile','Doctor portrait'],
  ['editorial-face-assessment.webp','Face specialty hero','Hero','Face'],
  ['editorial-body-assessment.webp','Body specialty hero','Hero','Body'],
  ['editorial-reconstructive-assessment.webp','Reconstructive specialty hero','Hero','Reconstructive'],
@@ -40,9 +44,11 @@ async function loadSiteMedia({render=true,signal}={}){
 async function saveSharedMedia(placements){const data=await mediaRequest('/api/media/placements',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({placements})});useSiteMedia(data);return data}
 function mediaSlots(){return [
  ...features.flatMap((f,i)=>[{key:'hero|'+i+'|photo',label:f.category+' — main hero',group:'Homepage hero',fallback:f.photo,local:settings.heroImages[i]?.photo},{key:'hero|'+i+'|inset',label:f.category+' — featured inset',group:'Homepage hero',fallback:f.inset,local:settings.heroImages[i]?.inset}]),
- {key:'section|theatre',label:'Surgical precision — theatre photo',group:'Homepage hero',fallback:'clinical-theatre.webp'},
+ {key:'section|theatre',label:'Operating theatre video cover',group:'Practice gallery',fallback:'practice-team.webp'},
+ {key:'section|practice-surgeon',label:'Surgeon video cover',group:'Practice gallery',fallback:'practice-surgeon.webp'},
+ {key:'section|practice-conference',label:'Academic conference photo',group:'Practice gallery',fallback:'practice-conference.webp'},
  ...journeyStages.map((j,i)=>({key:'journey|'+i,label:['Consultation','Individual planning','Treatment & follow-up'][i],group:'Patient journey',fallback:j.photo})),
- {key:'section|doctor',label:'Dr. Samik Sharma — portrait',group:'Doctor & branding',fallback:'doctor.webp'},
+ {key:'section|doctor',label:'Dr. Samik Sharma — portrait',group:'Doctor & branding',fallback:'practice-portrait.webp'},
  {key:'section|logo',label:'Website logo & favicon',group:'Doctor & branding',fallback:'ss-aesthetics-logo.svg'},
  ...BASE.flatMap(b=>[{key:'proc|'+b.id+'|image',label:getProcedure(b.id).title+' — card image',group:'Procedure pages',fallback:b.image,local:settings.edits[b.id]?.image},{key:'proc|'+b.id+'|hero',label:getProcedure(b.id).title+' — detail hero',group:'Procedure pages',fallback:b.hero||b.image,local:settings.edits[b.id]?.hero}])
 ]}
