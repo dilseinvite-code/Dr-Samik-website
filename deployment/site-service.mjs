@@ -23,10 +23,11 @@ function phone(value){
 }
 function exactKeys(o,keys){if(!record(o)||Object.keys(o).length===0||Object.keys(o).some(k=>!keys.includes(k)))invalid()}
 function validatePatch(p){
- exactKeys(p,['title','copy','feature','interval','popupEnabled','popupDelay','acceptRequests','profile','faqs','edits']);
+ exactKeys(p,['title','copy','feature','interval','popupEnabled','popupDelay','acceptRequests','profile','faqs','edits','slideText']);
  const out={};
  for(const [k,v] of Object.entries(p)){
   if(k==='title'){out[k]=string(v,100,{multiline:true});if(out[k].split('\n').length>5)invalid()}
+  if(k==='slideText'){exactKeys(v,['1','2','3']);out.slideText={};for(const [i,t] of Object.entries(v)){exactKeys(t,['title','copy']);const title=string(t.title,100,{multiline:true}),copy=string(t.copy,180,{multiline:true});if(title.split('\n').length>5)invalid();out.slideText[i]={title,copy}}}
   if(k==='copy')out[k]=string(v,180,{multiline:true});
   if(k==='feature')out[k]=number(v,0,3);
   if(k==='interval')out[k]=number(v,6,20);
@@ -50,6 +51,7 @@ function validatePatch(p){
 }
 function mergeContent(current,p){
  const next={...current,...p};
+ if(p.slideText)next.slideText={...current.slideText,...p.slideText};
  if(p.profile)next.profile={...current.profile,...p.profile};
  if(p.edits){next.edits={...current.edits};for(const [id,v] of Object.entries(p.edits))next.edits[id]={...next.edits[id],...v};}
  return next;

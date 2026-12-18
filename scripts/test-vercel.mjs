@@ -25,7 +25,8 @@ assert.equal((await (await sessionHandler(request('/api/admin-session'),{})).jso
 const oidcCalls=[];
 const oidcStore={get:async(path,opts)=>{oidcCalls.push(opts);return null}};
 assert.equal((await (await createMediaHandler(oidcStore,oidcEnv)(request('/api/media',{headers:oidcHeader}))).json()).configured,true);
-assert.equal(oidcCalls.length,1);
+assert.equal(oidcCalls.length,2);
+assert.ok(oidcCalls.every(call=>call.oidcToken===oidcHeader["x-vercel-oidc-token"]));
 assert.equal(oidcCalls[0].oidcToken,oidcHeader['x-vercel-oidc-token']);
 assert.equal(oidcCalls[0].storeId,oidcEnv.BLOB_STORE_ID);
 assert.equal((await (await createMediaHandler(oidcStore,oidcEnv)(request('/api/media'))).json()).configured,false);
@@ -378,3 +379,41 @@ for(const name of ['practice-team.mp4','practice-surgeon.mp4','practice-team.web
  assert.ok(source.equals(await readFile('vercel-public/assets/'+name)));
 }
 console.log('Passed real-media gallery, film accessibility and mobile/performance fallbacks.');
+
+// A consent-confirmed, anonymised case can be displayed and later withdrawn.
+const {seedCaseImages}=await import('../deployment/case-seed.mjs');
+const seed=(await body(await media(request('/api/media')))).cases[0];
+assert.equal(seed.id,'facial-case-01');
+const caseAsset=f=>'/api/media?op=case-asset&file='+f;
+assert.equal((await media(request(caseAsset(seed.before)))).status,200);
+const inAdmin=(await body(await media(request('/api/media',{headers:{cookie}})))).cases[0];
+assert.equal(inAdmin.consent,true);
+const saveCase=(c,authCookie=cookie)=>post(media,'/api/media?op=cases',{action:'save',case:c},authCookie);
+assert.equal((await saveCase({...inAdmin,published:false},null)).status,401);
+assert.equal((await saveCase({...inAdmin,consent:false})).status,400);
+assert.equal((await saveCase({...inAdmin,published:false})).status,200);
+assert.equal((await media(request(caseAsset(seed.before)))).status,404);
+assert.equal((await media(request(caseAsset(seed.before),{headers:{cookie}}))).status,200);
+assert.equal((await saveCase(inAdmin)).status,200);
+async function uploadCase(f){
+ const form=new FormData();form.append('file',new Blob([Buffer.from(seedCaseImages[f],'base64')],{type:'image/webp'}),'anonymous.webp');
+ const r=await media(request('/api/media?op=case-upload',{method:'POST',headers:{origin,cookie},body:form}));
+ assert.equal(r.status,201);return (await body(r)).file;
+}
+const before=await uploadCase(seed.before),after=await uploadCase(seed.after);
+assert.equal((await media(request(caseAsset(before)))).status,404);
+const draft={title:'QA case',category:'Face',before,after,published:false,consent:false};
+assert.equal((await saveCase({...draft,published:true})).status,400);
+const made=await body(await saveCase(draft)),created=made.cases.find(c=>c.title==='QA case');
+assert.ok(created.id);
+assert.equal((await media(request(caseAsset(before)))).status,404);
+assert.equal((await saveCase({...created,published:true,consent:true})).status,200);
+assert.equal((await media(request(caseAsset(before)))).status,200);
+assert.equal((await saveCase({...created,published:false})).status,200);
+assert.equal((await media(request(caseAsset(before)))).status,404);
+assert.equal((await post(media,'/api/media?op=cases',{action:'remove',id:created.id},cookie)).status,200);
+assert.equal((await post(content,'/api/content',{action:'save',patch:{slideText:{1:{title:'Test slide',copy:'Individual detail'}}}},cookie)).status,200);
+assert.equal((await body(await content(request('/api/content')))).content.slideText['1'].title,'Test slide');
+assert.match(html,/id="heroFilmBody"/);assert.match(html,/id="results"/);
+assert.match(html,/src="\.\/results.js"/);
+console.log('Passed seeded anonymised case, private uploads, consent enforcement, publication, withdrawal, and individual hero text.');

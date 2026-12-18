@@ -26,7 +26,7 @@
 <header id="header">
   <a class="brand" href="#home" aria-label="Dr. Samik Sharma home"><img class="brand-logo" src="assets/ss-aesthetics-logo.svg" alt="SS Aesthetics"><div class="brand-wordmark"><strong>SAMIK SHARMA</strong><span>PLASTIC &amp; AESTHETIC SURGERY</span></div></a>
   <span class="header-rule" aria-hidden="true"></span>
-  <nav class="nav" id="mainNavigation" aria-label="Main navigation"><a href="#procedures">Procedures</a><a href="#practice">The practice</a><a href="#journey">Patient journey</a><a href="#about">About</a><a href="#faqs">FAQs</a></nav>
+  <nav class="nav" id="mainNavigation" aria-label="Main navigation"><a href="#procedures">Procedures</a><a href="#results">Results</a><a href="#practice">The practice</a><a href="#journey">Patient journey</a><a href="#about">About</a><a href="#faqs">FAQs</a></nav>
   <button class="button primary header-cta" data-book>Book consultation</button>
   <button class="menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="mainNavigation"><i></i><i></i></button>
 </header>
@@ -37,19 +37,19 @@
       
       <div class="hero-portrait" id="heroPortrait" aria-hidden="true">
         <div class="hero-image chosen" data-photo="0" style="--photo:url('assets/practice-team.webp')"><video id="heroFilm" muted loop playsinline preload="none" poster="assets/practice-team.webp" data-src="assets/practice-team.mp4" tabindex="-1" aria-hidden="true"></video></div>
-        <div class="hero-image" data-photo="1" style="--photo:url('assets/editorial-body-assessment.webp')"></div>
-        <div class="hero-image" data-photo="2" style="--photo:url('assets/editorial-reconstructive-assessment.webp')"></div>
-        <div class="hero-image" data-photo="3" style="--photo:url('assets/editorial-hair-assessment.webp')"></div>
+        <div class="hero-image" data-photo="1" style="--photo:url('assets/practice-surgeon.webp')"><video id="heroFilmBody" muted loop playsinline preload="none" poster="assets/practice-surgeon.webp" data-src="assets/practice-surgeon.mp4" tabindex="-1" aria-hidden="true"></video></div>
+        <div class="hero-image" data-photo="2" style="--photo:url('assets/practice-theatre-detail.webp')"></div>
+        <div class="hero-image" data-photo="3" style="--photo:url('assets/practice-formal.webp')"></div>
       </div>
       <div class="hero-copy">
-        <span class="eyebrow">THE ART &amp; SCIENCE OF SURGERY</span>
+        <span class="eyebrow" id="heroSpecialty">FACE / PLASTIC &amp; AESTHETIC SURGERY</span>
         <h1 id="heroTitle"><span>The precision</span><em>behind</em><span class="wine">every procedure.</span></h1>
         <span class="small-line" aria-hidden="true"></span>
         <p id="heroCopy">Plastic, aesthetic and reconstructive surgery, with an individual approach to every patient.</p>
-        <div class="cinema-actions"><button class="button primary" data-book>Book consultation</button><a class="cinema-explore" href="#practice"><span aria-hidden="true">▶</span> Explore the practice</a></div>
+        <div class="cinema-actions"><button class="button primary" data-book>Book consultation</button><a class="cinema-explore" id="heroSpecialtyLink" href="/procedures/rhinoplasty"><span aria-hidden="true">↗</span><span id="heroSpecialtyAction">Explore facial procedures</span></a></div>
       </div>
       <a class="cinema-profile" href="#about"><img src="assets/practice-portrait.webp" id="cinemaPortrait" alt="Dr. Samik Sharma in blue surgical scrubs"><span><small>MEET YOUR SURGEON</small><strong>Dr. Samik Sharma</strong><span>Plastic &amp; aesthetic surgery</span></span><span class="cinema-arrow" aria-hidden="true">↗</span></a>
-      <div class="hero-feature-tag"><span id="featureNumber">01</span><span> / 04</span><div class="feature-track"><i id="featureProgress"></i></div><button id="pauseCarousel" aria-label="Pause slideshow" title="Pause slideshow">Ⅱ</button></div>
+      <div class="hero-feature-tag"><button class="hero-prev" id="heroPrev" aria-label="Previous hero slide">‹</button><span id="featureNumber">01</span><span> / 04</span><div class="feature-track"><i id="featureProgress"></i></div><button id="pauseCarousel" aria-label="Pause slideshow" title="Pause slideshow">Ⅱ</button><button class="hero-next" id="heroNext" aria-label="Next hero slide">›</button></div>
     </div>
     <aside class="procedure-index" aria-label="Choose a procedure specialty">
       <p class="eyebrow">EXPLORE BY SPECIALTY</p>
@@ -85,6 +85,12 @@
       <div id="resultCount" class="results-count" aria-live="polite"></div>
       <div class="procedure-grid" id="procedureGrid"></div>
       <div class="center"><button class="button outline" id="catalogueBtn">View all procedures</button></div>
+    </div>
+  </section>
+  <section id="results" class="results-section section" aria-labelledby="resultsTitle">
+    <div class="content-width results-layout">
+      <div class="results-intro reveal"><p class="eyebrow">PATIENT RESULTS</p><h2 id="resultsTitle">Before.<br><em>And after.</em></h2><p>Explore selected case photographs shared with permission from the practice. Each patient has an individual journey and results vary.</p><button class="button primary" data-book>Discuss your options</button></div>
+      <div class="results-gallery reveal" id="resultsGallery"><div class="results-empty">Case photographs are available when approved for publication.</div></div>
     </div>
   </section>
   <section id="practice" class="practice-gallery section" aria-labelledby="practiceTitle">
@@ -175,7 +181,7 @@
   <section id="contact" class="contact"><div class="content-width contact-layout reveal"><div><p class="eyebrow">YOUR NEXT STEP</p><h2>Let's start with<br><em>a conversation.</em></h2></div><div><p><span data-clinic-location>Shalby Hospital, Mohali</span><br><span data-clinic-phone>+91 98778 58039</span></p><div class="contact-actions"><button class="button light" data-book>Book consultation</button><a class="button outline-light" href="tel:+919877858039" data-clinic-call>Call the clinic</a><a class="button outline-light" href="https://wa.me/919877858039" data-clinic-whatsapp target="_blank" rel="noopener noreferrer">WhatsApp</a></div></div></div></section>
 </main>
 <main id="detailView" hidden></main><main id="adminView" hidden></main>
-<footer><div class="content-width footer-grid"><a class="brand" href="#home"><img class="brand-logo" src="assets/ss-aesthetics-logo.svg" alt="SS Aesthetics"><div class="brand-wordmark"><strong>SAMIK SHARMA</strong><span>PLASTIC &amp; AESTHETIC SURGERY</span></div></a><div><strong>VISIT</strong><p><span data-clinic-location>Shalby Hospital, Mohali</span><br><span data-clinic-phone>+91 98778 58039</span></p></div><div><strong>CONNECT</strong><p><a href="https://www.instagram.com/plasticsurgery_forall/" target="_blank" rel="noopener">Instagram</a><br><a href="#admin">Admin panel</a></p></div><div class="footer-note">© <span id="currentYear">2026</span> SS Aesthetics. All rights reserved.<br>Practice photography and footage are identified in the gallery. Procedure illustrations do not depict actual patients or outcomes.<br><a href="#privacy" id="privacyLink">Privacy notice</a> · Educational information, not individual medical advice.</div></div></footer>
+<footer><div class="content-width footer-grid"><a class="brand" href="#home"><img class="brand-logo" src="assets/ss-aesthetics-logo.svg" alt="SS Aesthetics"><div class="brand-wordmark"><strong>SAMIK SHARMA</strong><span>PLASTIC &amp; AESTHETIC SURGERY</span></div></a><div><strong>VISIT</strong><p><span data-clinic-location>Shalby Hospital, Mohali</span><br><span data-clinic-phone>+91 98778 58039</span></p></div><div><strong>CONNECT</strong><p><a href="https://www.instagram.com/plasticsurgery_forall/" target="_blank" rel="noopener">Instagram</a><br><a href="#admin">Admin panel</a></p></div><div class="footer-note">© <span id="currentYear">2026</span> SS Aesthetics. All rights reserved.<br>Practice photography and footage are identified in the gallery. Procedure illustrations do not depict actual patients or outcomes. Before/after comparisons are separate, consented case photographs.<br><a href="#privacy" id="privacyLink">Privacy notice</a> · Educational information, not individual medical advice.</div></div></footer>
 <div class="mobile-actions"><button data-book>Book consultation</button><a href="https://wa.me/919877858039" data-clinic-whatsapp target="_blank" rel="noopener">WhatsApp</a></div>
 <a id="floatingWhatsApp" class="floating-whatsapp" href="https://wa.me/919877858039" data-clinic-whatsapp target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp (opens in a new tab)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a9.8 9.8 0 0 0-8.45 14.77L2 22l5.35-1.51A9.9 9.9 0 1 0 12 2Zm0 17.75a7.9 7.9 0 0 1-4-1.09l-.36-.21-2.64.75.76-2.56-.23-.37A7.93 7.93 0 1 1 12 19.75Zm4.34-5.85c-.24-.12-1.4-.69-1.62-.77s-.37-.12-.53.12-.61.77-.75.93-.28.18-.51.06a6.5 6.5 0 0 1-1.91-1.18 7.2 7.2 0 0 1-1.32-1.64c-.14-.24-.01-.37.1-.49l.36-.41c.12-.14.16-.24.24-.39s.04-.3-.02-.42l-.73-1.76c-.19-.46-.39-.4-.53-.4h-.45c-.16 0-.41.06-.63.3s-.83.81-.83 1.98.85 2.3.97 2.46 1.67 2.55 4.05 3.58c.57.25 1.01.39 1.35.5.57.18 1.09.16 1.5.1.46-.07 1.4-.57 1.59-1.13s.2-1.04.14-1.14-.22-.16-.46-.28Z"/></svg><span aria-hidden="true" class="floating-whatsapp-label">Chat on WhatsApp</span></a>
 <dialog id="bookingDialog" aria-labelledby="bookingTitle" aria-describedby="bookingIntro">
@@ -225,5 +231,6 @@
 <script src="./admin.js"></script>
 <script src="./app.js"></script>
 <script src="./practice-motion.js"></script>
+<script src="./results.js"></script>
 </body>
 </html>

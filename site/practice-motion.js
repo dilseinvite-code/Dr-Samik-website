@@ -2,31 +2,29 @@
 /* Authentic footage is a progressive enhancement. The poster remains visible
    on limited-bandwidth devices, with reduced motion, or when playback fails. */
 (() => {
- const film=document.getElementById('heroFilm');
+ const films=[document.getElementById('heroFilm'),document.getElementById('heroFilmBody')].filter(Boolean);
  const home=document.getElementById('homeView');
- const layer=film.closest('.hero-image');
  const player=document.getElementById('practiceFilmPlayer');
  const modal=document.getElementById('practiceFilmDialog');
  const title=document.getElementById('practiceFilmTitle');
  const desktop=matchMedia('(min-width: 761px) and (prefers-reduced-motion: no-preference)');
  let inView=false, savedData=navigator.connection?.saveData===true;
  const sync=()=>{
-  const assigned=typeof siteMedia!=='undefined'&&siteMedia.placements['hero|0|photo'];
-  const defaultPhoto=!assigned||assigned==='practice-team.webp';
   const ready=!document.documentElement.hasAttribute('data-site-booting');
-  const shouldPlay=ready&&desktop.matches&&!savedData&&defaultPhoto&&!home.hidden&&inView&&!document.hidden&&!document.querySelector('dialog[open]')&&layer.classList.contains('chosen')&&!document.querySelector('.hero-feature-tag').classList.contains('paused');
-  if(shouldPlay){
-   if(!film.getAttribute('src'))film.src=film.dataset.src;
-   film.play().catch(()=>{});
-  }else film.pause();
-  if(!defaultPhoto||!desktop.matches||savedData)film.classList.remove('film-playing');
+  for(const film of films){
+   const layer=film.closest('.hero-image'),i=Number(layer.dataset.photo);
+   const defaultPhoto=placement('hero|'+i+'|photo',settings.heroImages[i]?.photo,features[i].photo)===features[i].photo;
+   const shouldPlay=ready&&desktop.matches&&!savedData&&defaultPhoto&&!home.hidden&&inView&&!document.hidden&&!document.querySelector('dialog[open]')&&layer.classList.contains('chosen')&&!document.querySelector('.hero-feature-tag').classList.contains('paused');
+   if(shouldPlay){if(!film.getAttribute('src'))film.src=film.dataset.src;film.play().catch(()=>{})}
+   else film.pause();
+   if(!defaultPhoto||!desktop.matches||savedData)film.classList.remove('film-playing');
+  }
  };
- film.addEventListener('playing',()=>film.classList.add('film-playing'));
- film.addEventListener('error',()=>film.classList.remove('film-playing'));
+ for(const film of films){film.addEventListener('playing',()=>film.classList.add('film-playing'));film.addEventListener('error',()=>film.classList.remove('film-playing'))}
  if('IntersectionObserver' in window)new IntersectionObserver(([entry])=>{inView=entry.isIntersecting;sync()},{threshold:.15}).observe(document.querySelector('.hero-main'));
  else inView=true;
  const observer=new MutationObserver(sync);
- observer.observe(layer,{attributes:true,attributeFilter:['class']});
+ films.forEach(film=>observer.observe(film.closest('.hero-image'),{attributes:true,attributeFilter:['class']}));
  observer.observe(home,{attributes:true,attributeFilter:['hidden']});
  observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-site-booting']});
  observer.observe(document.querySelector('.hero-feature-tag'),{attributes:true,attributeFilter:['class']});

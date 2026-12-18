@@ -14,12 +14,12 @@ const procedures=[
 ];
 
 const BASE=procedures.map(p=>({...p}));
-const defaultSettings={title:'The precision\nbehind\nevery procedure.',copy:'Plastic, aesthetic and reconstructive surgery, with an individual approach to every patient.',feature:0,interval:10,edits:{},heroImages:{},popupEnabled:true,popupDelay:4,acceptRequests:true,profile:{role:'Senior Consultant — Plastic & Aesthetic Surgery',bio:'MBBS, MS (General Surgery), DrNB (Plastic Surgery). With international fellowship training in plastic, reconstructive and facial aesthetic surgery, Dr. Sharma practises at Shalby Hospital, Mohali.',clinic:'Shalby Hospital, Mohali',phone:'+91 98778 58039'},faqs:[]};
+const defaultSettings={title:'The precision\nbehind\nevery procedure.',copy:'Plastic, aesthetic and reconstructive surgery, with an individual approach to every patient.',feature:0,interval:10,edits:{},heroImages:{},slideText:{},popupEnabled:true,popupDelay:4,acceptRequests:true,profile:{role:'Senior Consultant — Plastic & Aesthetic Surgery',bio:'MBBS, MS (General Surgery), DrNB (Plastic Surgery). With international fellowship training in plastic, reconstructive and facial aesthetic surgery, Dr. Sharma practises at Shalby Hospital, Mohali.',clinic:'Shalby Hospital, Mohali',phone:'+91 98778 58039'},faqs:[]};
 const features=[
- {category:'Face',id:'rhinoplasty',photo:'practice-team.webp',inset:'clinical-rhinoplasty.webp',alt:'Illustrative rhinoplasty consultation and nasal profile assessment'},
- {category:'Body',id:'liposuction',photo:'editorial-body-assessment.webp',inset:'clinical-liposuction.webp',alt:'Illustrative body-contouring consultation with an anatomical model'},
- {category:'Reconstructive',id:'burns-reconstruction',photo:'editorial-reconstructive-assessment.webp',inset:'clinical-burn-reconstruction.webp',alt:'Illustrative assessment of healed burn scarring and forearm movement'},
- {category:'Hair & skin',id:'hair-transplant',photo:'editorial-hair-assessment.webp',inset:'clinical-fue.webp',alt:'Illustrative scalp and hairline assessment for FUE hair restoration'}
+ {category:'Face',id:'rhinoplasty',photo:'practice-team.webp',action:'Explore rhinoplasty',inset:'clinical-rhinoplasty.webp',alt:'Illustrative rhinoplasty consultation and nasal profile assessment'},
+ {category:'Body',id:'liposuction',photo:'practice-surgeon.webp',title:'Shape with\ncare and\nconsideration.',copy:'Explore individualised options for body contouring and aesthetic surgery.',action:'Explore liposuction',inset:'clinical-liposuction.webp',alt:'Illustrative body-contouring consultation with an anatomical model'},
+ {category:'Reconstructive',id:'burns-reconstruction',photo:'practice-theatre-detail.webp',title:'Restore\nform and\nfunction.',copy:'An individual approach to reconstruction, recovery and restoring function.',action:'Explore reconstruction',inset:'clinical-burn-reconstruction.webp',alt:'Illustrative assessment of healed burn scarring and forearm movement'},
+ {category:'Hair & skin',id:'hair-transplant',photo:'practice-formal.webp',title:'Personalised\ncare for\nhair & skin.',copy:'Explore options for hair restoration and skin concerns with your surgeon.',action:'Explore hair restoration',inset:'clinical-fue.webp',alt:'Illustrative scalp and hairline assessment for FUE hair restoration'}
 ];
 const journeyStages=[
  {photo:'clinical-consultation.webp',alt:'Illustrative consultation with clinician and patient discussing an anatomical model',text:'Discuss goals, concerns and your medical history. Learn which options may be suitable and ask questions in an unhurried consultation.'},
@@ -42,7 +42,8 @@ applyEdits();
 let activeSlide=settings.feature,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,timer=null,category='All',showAll=false,activeProcedure=null,curatedPage=0,selectedStep=0,routeView='home';
 const getProcedure=id=>procedures.find(p=>p.id===id);
 function restartAnimation(el,className){el.classList.remove(className);void el.offsetWidth;el.classList.add(className)}
-function setHeading(){const h=$('#heroTitle');h.replaceChildren();String(settings.title).split('\n').slice(0,5).forEach((line,i)=>{const child=document.createElement(i===1?'em':'span');if(i===2)child.className='wine';child.textContent=line;h.append(child)});$('#heroCopy').textContent=settings.copy}
+function heroText(i){const f=features[i],custom=settings.slideText?.[i];return i===0?{title:settings.title,copy:settings.copy}:{title:custom?.title||f.title,copy:custom?.copy||f.copy}}
+function setHeading(i=activeSlide){const f=features[i],text=heroText(i),h=$('#heroTitle');h.replaceChildren();String(text.title).split('\n').slice(0,5).forEach((line,j)=>{const child=document.createElement(j===1?'em':'span');if(j===2)child.className='wine';child.textContent=line;h.append(child)});$('#heroCopy').textContent=text.copy;$('#heroSpecialty').textContent=f.category.toUpperCase()+' / PLASTIC & AESTHETIC SURGERY';$('#heroSpecialtyAction').textContent=f.action;$('#heroSpecialtyLink').href='/procedures/'+f.id;$('.hero-main').dataset.activeHero=String(i)}
 function startTimer(){clearTimeout(timer);if(siteReady&&!paused&&!document.hidden&&routeView==='home')timer=setTimeout(()=>showSlide((activeSlide+1)%features.length),settings.interval*1000)}
 function renderPause(){const b=$('#pauseCarousel');b.textContent=paused?'▷':'Ⅱ';b.setAttribute('aria-label',paused?'Play slideshow':'Pause slideshow');b.title=b.getAttribute('aria-label');$('.hero-feature-tag').classList.toggle('paused',paused)}
 const motionQuery=matchMedia('(prefers-reduced-motion: reduce)');
@@ -102,6 +103,7 @@ window.addEventListener('resize',refreshSelections,{passive:true});
 function showSlide(i,animate=true){
  const previous=activeSlide;activeSlide=i;const f=features[i];const p=getProcedure(f.id);
  updateHeroLayers(i,previous,animate);
+ setHeading(i);if(animate&&i!==previous&&siteReady&&motionAllowed())restartAnimation($('.hero-copy'),'hero-copy-change');
  $$('.index-row').forEach((el,j)=>{el.classList.toggle('chosen',i===j);el.setAttribute('aria-pressed',String(i===j))});
  swapEditorialImage($('#insetPhoto'),'assets/'+placement('hero|'+i+'|inset',settings.heroImages[i]?.inset,f.inset),f.alt,animate&&i!==previous,i>previous?1:-1);$('#insetTitle').textContent=p.title;$('#insetLink').href='/procedures/'+p.id;$('#insetLink').setAttribute('aria-label','Explore '+p.title);
  $('#heroEyebrow').textContent='FEATURED / '+f.category.toUpperCase();
@@ -112,7 +114,9 @@ function showSlide(i,animate=true){
  moveSelection('.index-list','.chosen');
  renderPause();startTimer();
 }
-$$('.index-row').forEach(b=>b.addEventListener('click',()=>{paused=true;showSlide(Number(b.dataset.feature));}));
+$$('.index-row').forEach(b=>b.addEventListener('click',()=>{showSlide(Number(b.dataset.feature));}));
+$('#heroPrev').onclick=()=>{showSlide((activeSlide+features.length-1)%features.length)};
+$('#heroNext').onclick=()=>{showSlide((activeSlide+1)%features.length)};
 $('#pauseCarousel').onclick=()=>{paused=!paused;renderPause();if(!paused)restartAnimation($('#featureProgress'),'run');startTimer()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else startTimer()});
 if(matchMedia('(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)').matches){const box=$('.hero-main'),photo=$('#heroPortrait');box.addEventListener('pointermove',e=>{const r=box.getBoundingClientRect();photo.style.setProperty('--mx',((e.clientX-r.left)/r.width-.5)*-20+'px');photo.style.setProperty('--my',((e.clientY-r.top)/r.height-.5)*-14+'px')});box.addEventListener('pointerleave',()=>{photo.style.setProperty('--mx','0px');photo.style.setProperty('--my','0px')})}
