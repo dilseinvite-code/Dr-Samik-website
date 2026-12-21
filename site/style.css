@@ -708,7 +708,7 @@ body.admin-mode .floating-whatsapp,body:has(dialog[open]) .floating-whatsapp{dis
  .cinematic-hero .hero-portrait{height:100%;inset:0}
  .cinematic-hero .hero-image{background-position:66% 0%;background-size:auto 49%;background-repeat:no-repeat;background-color:#1b141a}
  .cinematic-hero .hero-image:not([data-photo="0"]){background-size:cover;background-position:top center}
- .cinematic-hero .hero-image video{display:none}
+ .cinematic-hero .hero-image video{display:block;inset:0 auto auto 0;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;object-position:center top}
  .cinematic-hero .hero-copy{position:relative;inset:auto;transform:none;width:100%;max-width:none;padding:0;grid-row:auto}
  .cinematic-hero .hero-copy>.eyebrow{margin-bottom:17px;font-size:9px}
  .cinematic-hero #heroTitle{font-size:clamp(48px,11.4vw,82px);line-height:.96;letter-spacing:-.055em;margin-bottom:0}
@@ -1033,3 +1033,15 @@ body.admin-mode .floating-whatsapp,body:has(dialog[open]) .floating-whatsapp{dis
 @media(hover:hover) and (pointer:fine){#procedureGrid .procedure-editorial-row:hover{background:#f4e8eb;padding-inline:16px}#procedureGrid .procedure-editorial-row:hover .editorial-arrow{background:var(--wine);color:white;transform:translate(2px,-2px)}}
 @media(max-width:760px){#procedureGrid{grid-template-columns:minmax(0,1fr)}#procedureGrid .procedure-editorial-row{min-height:110px;padding:20px 3px;gap:12px}#procedureGrid .procedure-editorial-row h3{font-size:30px}#procedureGrid .procedure-editorial-row p{font-size:13px}}
 @media(prefers-reduced-motion:reduce){#procedureGrid .procedure-editorial-row,#procedureGrid .editorial-arrow{transition:none}}
+
+/* Phone catalogue: keep all specialties reachable in one swipeable row. */
+@media(max-width:760px){
+ .catalogue-tools .filters{display:flex;flex-wrap:nowrap;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;gap:8px;padding-bottom:8px}
+ .catalogue-tools .filters button{flex:0 0 auto;min-height:44px;border:1px solid #e3d4da;background:#fff}
+ .catalogue-tools .filters button.selected{background:var(--wine);border-color:var(--wine);color:#fff}
+ .mobile-actions a{background:#25a85a;border-color:#25a85a;color:#fff}
+ .mobile-actions a:hover,.mobile-actions a:focus-visible{background:#187d41;border-color:#187d41;color:#fff}
+}
+
+.filter-swipe-hint{display:none}
+@media(max-width:760px){.filter-swipe-hint{display:block;color:#75656b;font-size:12px;margin:0 0 10px}}

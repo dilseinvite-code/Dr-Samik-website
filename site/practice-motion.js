@@ -7,17 +7,17 @@
  const player=document.getElementById('practiceFilmPlayer');
  const modal=document.getElementById('practiceFilmDialog');
  const title=document.getElementById('practiceFilmTitle');
- const desktop=matchMedia('(min-width: 761px) and (prefers-reduced-motion: no-preference)');
+ const motionEnabled=matchMedia('(prefers-reduced-motion: no-preference)');
  let inView=false, savedData=navigator.connection?.saveData===true;
  const sync=()=>{
   const ready=!document.documentElement.hasAttribute('data-site-booting');
   for(const film of films){
    const layer=film.closest('.hero-image'),i=Number(layer.dataset.photo);
    const defaultPhoto=placement('hero|'+i+'|photo',settings.heroImages[i]?.photo,features[i].photo)===features[i].photo;
-   const shouldPlay=ready&&desktop.matches&&!savedData&&defaultPhoto&&!home.hidden&&inView&&!document.hidden&&!document.querySelector('dialog[open]')&&layer.classList.contains('chosen')&&!document.querySelector('.hero-feature-tag').classList.contains('paused');
+   const shouldPlay=ready&&motionEnabled.matches&&!savedData&&defaultPhoto&&!home.hidden&&inView&&!document.hidden&&!document.querySelector('dialog[open]')&&layer.classList.contains('chosen')&&!document.querySelector('.hero-feature-tag').classList.contains('paused');
    if(shouldPlay){if(!film.getAttribute('src'))film.src=film.dataset.src;film.play().catch(()=>{})}
    else film.pause();
-   if(!layer.classList.contains('chosen')||!defaultPhoto||!desktop.matches||savedData)film.classList.remove('film-playing');
+   if(!layer.classList.contains('chosen')||!defaultPhoto||!motionEnabled.matches||savedData)film.classList.remove('film-playing');
   }
  };
  for(const film of films){film.addEventListener('playing',()=>{if(film.closest('.hero-image').classList.contains('chosen'))film.classList.add('film-playing');else{film.pause();film.classList.remove('film-playing')}});film.addEventListener('error',()=>film.classList.remove('film-playing'))}
@@ -31,7 +31,7 @@
  document.querySelectorAll('dialog').forEach(d=>observer.observe(d,{attributes:true,attributeFilter:['open']}));
  document.addEventListener('practice-media-ready',sync);
  document.addEventListener('visibilitychange',sync);
- desktop.addEventListener?.('change',sync);
+ motionEnabled.addEventListener?.('change',sync);
  const clips={
   team:{src:'assets/practice-team.mp4',poster:'assets/practice-team.webp',title:'Inside the operating theatre'},
   surgeon:{src:'assets/practice-surgeon.mp4',poster:'assets/practice-surgeon.webp',title:'Attention to detail'}
