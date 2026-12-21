@@ -537,22 +537,23 @@ for(const p of posterRows){
  assert.ok(bytes.length<400_000);
  assert.ok(bytes.equals(await readFile('vercel-public/assets/'+asset)));
  const doc=await readFile('vercel-public/procedures/'+p.id+'.html','utf8');
- assert.ok(doc.includes('<figure class="detail-hero-visual"><img src="/assets/'+asset+'"'));
- assert.ok(doc.includes('AI-generated treatment illustration · Not a patient result'));
- assert.doesNotMatch(doc,/<section class="detail-hero detail-hero-text">/);
+ assert.ok(doc.includes('<aside class="procedure-doctor-card"'));
+ assert.ok(doc.includes('src="/assets/practice-portrait.webp"'));
+ const detail=doc.split('<main id="detailView">')[1].split('</main>')[0];
+ assert.doesNotMatch(detail,/AI-generated treatment illustration|catalogue-|clinical-/);
 }
 assert.equal((await json('POST','/api/media/placements',{placements:{'proc|otoplasty|image':illustrationMap.otoplasty}},cookie)).status,200);
 const directoryRender=app.slice(app.indexOf('function renderGrid('),app.indexOf("$('.filters').innerHTML"));
 assert.match(directoryRender,/procedure-editorial-row/);
 assert.match(directoryRender,/editorial-arrow/);
 assert.doesNotMatch(directoryRender,/<img|cataloguePhoto/);
-assert.match(app,/cataloguePhoto\(p,used\)/);
+assert.match(app,/function relatedProcedureCard\(p\)/);
 assert.doesNotMatch(html,/<p class="illustration-notice">/);
 console.log('Passed image-free procedure directory, 38 treatment illustrations and admin image assignment.');
 
-assert.match(app,/heroPhoto=detailHeroPhoto\(p\)/);
-assert.match(app,/detailHeroVisual\(p,heroPhoto\)/);
-assert.match(app,/relatedProcedureCard\(q,relatedUsed\)/);
-assert.match(app,/class="related-photo-link"/);
-assert.match(app,/function detailHeroPhoto\(p\)[\s\S]*?catalogueIllustration\(p.id\)/);
-console.log('Passed all 38 illustrated detail heroes before hydration, distinct related procedure image cards and admin placement fallback.');
+assert.match(app,/detailHeroVisual\(\)/);
+assert.match(app,/procedureCareCards\(\)/);
+assert.match(app,/relatedProcedureCard\(q\)/);
+const relatedRenderer=app.slice(app.indexOf('function relatedProcedureCard('),app.indexOf('function procedureCareCards('));
+assert.doesNotMatch(relatedRenderer,/<img|cataloguePhoto/);
+console.log('Passed all 38 editorial profile heroes, image-free related links and care cards.');

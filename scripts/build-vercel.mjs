@@ -30,7 +30,8 @@ for(const p of procedures){
  const url=origin+'/procedures/'+p.id;
  const title=esc(p.title+' | Dr. Samik Sharma, Mohali');
  const desc=esc(p.description);
- const hero='<section class="detail-hero"><div class="copy"><div class="breadcrumb"><a href="/#procedures">Procedures</a> / '+esc(p.group)+' / '+esc(p.title)+'</div><span class="eyebrow">INDIVIDUALISED SURGICAL CARE</span><h1>'+esc(p.title)+'</h1><h2>'+esc(p.subtitle)+'</h2><p class="body-copy">'+esc(p.description)+'</p><button class="button primary" data-book>Discuss your options</button><p class="source">Consultation with Dr. Samik Sharma · Mohali</p></div><figure class="detail-hero-visual"><img src="/assets/'+esc(illustrations[p.id])+'" alt="AI-generated illustration of '+esc(p.title)+' consultation or treatment planning" fetchpriority="high" decoding="async"><figcaption>AI-generated treatment illustration · Not a patient result</figcaption></figure></section>';
+ const hero='<section class="detail-hero"><div class="copy"><div class="breadcrumb"><a href="/#procedures">Procedures</a> / '+esc(p.group)+' / '+esc(p.title)+'</div><span class="eyebrow">INDIVIDUALISED SURGICAL CARE</span><h1>'+esc(p.title)+'</h1><h2>'+esc(p.subtitle)+'</h2><p class="body-copy">'+esc(p.description)+'</p><button class="button primary" data-book>Discuss your options</button><p class="source">Consultation with Dr. Samik Sharma · Mohali</p></div><aside class="procedure-doctor-card" aria-label="Your surgeon"><img src="/assets/practice-portrait.webp" alt="Dr. Samik Sharma"><div class="procedure-doctor-copy"><span class="eyebrow">YOUR SURGEON</span><h3>Dr. Samik<br>Sharma</h3><p>Senior Consultant — Plastic &amp; Aesthetic Surgery</p><small>Shalby Hospital, Mohali</small></div></aside></section>';
+
  const doc=html.replace(/<title>[^<]+<\/title>/,'<title>'+title+'</title>')
  .replace(/(<meta name="description" content=")[^"]*"/,'$1'+desc+'"')
  .replace(/(<meta property="og:title" content=")[^"]*"/,'$1'+title+'"')
