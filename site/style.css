@@ -1019,3 +1019,17 @@ body.admin-mode .floating-whatsapp,body:has(dialog[open]) .floating-whatsapp{dis
  .related-photo{height:100%;min-height:110px;aspect-ratio:auto}
  .related-grid .related-photo-link>span{font-size:22px;padding:12px}
 }
+
+/* Image-free editorial procedure directory (homepage catalogue only). */
+#procedureGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(26px,4.4vw,65px)}
+#procedureGrid .procedure-editorial-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:18px;min-height:124px;padding:24px 5px;border:0;border-top:1px solid var(--line);background:transparent;transition:background-color .25s,padding .25s}
+#procedureGrid .procedure-editorial-row .card-copy{padding:0;min-width:0;translate:none}
+#procedureGrid .procedure-editorial-row .eyebrow{display:block;font-size:10px;line-height:1.4;letter-spacing:.12em;color:#8d4d61}
+#procedureGrid .procedure-editorial-row h3{font-size:clamp(26px,2.5vw,38px);line-height:1.1;margin:8px 0 5px}
+#procedureGrid .procedure-editorial-row p{font-size:14px;min-height:0;line-height:1.45}
+#procedureGrid .editorial-arrow{display:grid;place-items:center;border:1px solid #c8afb8;border-radius:50%;width:44px;height:44px;color:var(--wine);font:22px/1 Arial,sans-serif;transition:background-color .25s,color .25s,transform .25s}
+#procedureGrid .procedure-editorial-row:focus-visible{background:#f4e8eb}
+#procedureGrid .procedure-editorial-row:focus-visible .editorial-arrow{background:var(--wine);color:white}
+@media(hover:hover) and (pointer:fine){#procedureGrid .procedure-editorial-row:hover{background:#f4e8eb;padding-inline:16px}#procedureGrid .procedure-editorial-row:hover .editorial-arrow{background:var(--wine);color:white;transform:translate(2px,-2px)}}
+@media(max-width:760px){#procedureGrid{grid-template-columns:minmax(0,1fr)}#procedureGrid .procedure-editorial-row{min-height:110px;padding:20px 3px;gap:12px}#procedureGrid .procedure-editorial-row h3{font-size:30px}#procedureGrid .procedure-editorial-row p{font-size:13px}}
+@media(prefers-reduced-motion:reduce){#procedureGrid .procedure-editorial-row,#procedureGrid .editorial-arrow{transition:none}}

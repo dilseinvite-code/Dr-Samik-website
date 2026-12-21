@@ -542,10 +542,13 @@ for(const p of posterRows){
  assert.doesNotMatch(doc,/<section class="detail-hero detail-hero-text">/);
 }
 assert.equal((await json('POST','/api/media/placements',{placements:{'proc|otoplasty|image':illustrationMap.otoplasty}},cookie)).status,200);
-assert.match(app,/cataloguePhoto\(p,photosUsed\)/);
+const directoryRender=app.slice(app.indexOf('function renderGrid('),app.indexOf("$('.filters').innerHTML"));
+assert.match(directoryRender,/procedure-editorial-row/);
+assert.match(directoryRender,/editorial-arrow/);
+assert.doesNotMatch(directoryRender,/<img|cataloguePhoto/);
 assert.match(app,/cataloguePhoto\(p,used\)/);
-assert.match(html,/AI-generated treatment illustrations; not patient results/);
-console.log('Passed 38 unique local illustrated catalogue cards and admin image assignment.');
+assert.doesNotMatch(html,/<p class="illustration-notice">/);
+console.log('Passed image-free procedure directory, 38 treatment illustrations and admin image assignment.');
 
 assert.match(app,/heroPhoto=detailHeroPhoto\(p\)/);
 assert.match(app,/detailHeroVisual\(p,heroPhoto\)/);
