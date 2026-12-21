@@ -29,11 +29,11 @@ const builtInMedia=[
  ['doctor.webp','Dr. Samik Sharma','Profile','Doctor portrait'],
  ['ss-aesthetics-logo.svg','SS Aesthetics logo','Brand','Website branding']
 ].map(([file,name,type,category])=>({file,name,type,category}));
-let mediaCatalog=[...builtInMedia],siteMedia={uploads:[],placements:{},cases:[]},mediaState='loading',mediaFailure='';
+let mediaCatalog=[...builtInMedia],siteMedia={uploads:[],placements:{},cases:[],clips:[]},mediaState='loading',mediaFailure='';
 function validMedia(file,fallback){return mediaCatalog.some(m=>m.file===file)?file:fallback}
 function placement(key,local,fallback){const old=['editorial-face-assessment.webp','editorial-body-assessment.webp','editorial-reconstructive-assessment.webp','editorial-hair-assessment.webp'];const replaced=/^hero\|([0-3])\|photo$/.exec(key);const value=siteMedia.placements[key];return validMedia(replaced&&value===old[Number(replaced[1])]?undefined:value,validMedia(local,fallback))}
 function mediaUrl(file){return 'assets/'+file}
-function useSiteMedia(data,{render=true}={}){siteMedia={uploads:Array.isArray(data.uploads)?data.uploads:[],placements:data.placements||{},cases:Array.isArray(data.cases)?data.cases:[]};mediaCatalog=[...builtInMedia,...siteMedia.uploads.filter(m=>/^upload-[a-f0-9-]{36}\.(jpg|png|webp)$/.test(m.file))];mediaState=data.configured===false?'error':'ready';mediaFailure=data.configured===false?'Connect the private Vercel Blob store before uploading or publishing images.':'';if(render&&typeof applySharedImages==='function')applySharedImages()}
+function useSiteMedia(data,{render=true}={}){siteMedia={uploads:Array.isArray(data.uploads)?data.uploads:[],placements:data.placements||{},cases:Array.isArray(data.cases)?data.cases:[],clips:Array.isArray(data.clips)?data.clips:[]};mediaCatalog=[...builtInMedia,...siteMedia.uploads.filter(m=>/^upload-[a-f0-9-]{36}\.(jpg|png|webp)$/.test(m.file))];mediaState=data.configured===false?'error':'ready';mediaFailure=data.configured===false?'Connect the private Vercel Blob store before uploading or publishing images.':'';if(render&&typeof applySharedImages==='function')applySharedImages()}
 async function mediaRequest(path,options={}){
  const r=await fetch(path,{...options,credentials:'same-origin',cache:'no-store'});let d;
  try{d=await r.json()}catch{throw new Error('Media storage did not return a valid response. Please reload and try again.')}
@@ -77,7 +77,7 @@ const adminIcons={
 const aIcon=(key,size=20)=>'<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+(adminIcons[key]||adminIcons.overview)+'</svg>';
 const adminSections=[
  ['overview','Overview','Workspace'],['appointments','Appointments','Workspace'],
- ['homepage','Homepage & hero','Website content'],['procedures','Procedures','Website content'],['media','Image manager','Website content'],['results','Before & after','Website content'],['faqs','FAQs','Website content'],['profile','Doctor & contact','Website content'],['settings','Site settings','Configuration']
+ ['homepage','Homepage & hero','Website content'],['procedures','Procedures','Website content'],['media','Image manager','Website content'],['results','Results & videos','Website content'],['faqs','FAQs','Website content'],['profile','Doctor & contact','Website content'],['settings','Site settings','Configuration']
 ];
 const allStatuses=['New','Contacted','Scheduled','Completed','Closed'];
 let appointmentRows=[],appointmentState='idle',appointmentError='',appointmentPromise=null;
@@ -215,36 +215,41 @@ function bindSettings(){
  $('#adResetContent').onclick=async()=>{if(!confirm('Restore the original text and popup settings on the live website? Published photos, inbox activation and consultation requests will be preserved.'))return;if(await adSave({},'Original content restored.',$('#adResetContent'),true)){renderAdminWorkspace('settings');adToast('Original content restored and published.')}};
 }
 function caseImageUrl(ref){return ref?'/api/media?op=case-asset&file='+encodeURIComponent(ref):''}
+const treatmentOptions=()=>[{value:'',label:'Unassigned — homepage only'},...procedures.map(p=>({value:p.id,label:p.title}))];
 function resultsAdminMarkup(){
  const cases=siteMedia.cases||[];
- const items=cases.map(c=>'<button type="button" class="ad-case-item" data-case-id="'+esc(c.id)+'"><span class="ad-case-thumb"><img src="'+esc(caseImageUrl(c.before))+'" alt=""><img src="'+esc(caseImageUrl(c.after))+'" alt=""></span><span><strong>'+esc(c.title)+'</strong><small>'+esc(c.category)+' · '+(c.published?'Published':'Private draft')+'</small></span><span aria-hidden="true">›</span></button>').join('');
- return '<div class="ad-edit-layout">'+adPanel('Before & after cases','Only published, consent-confirmed pairs appear on the website.','<div class="ad-case-list">'+items+'</div><div class="ad-actions">'+adButton('Add new case','plus',true,'id="adCaseNew"')+'</div>')+adPanel('Case editor','Upload two photographs from the same patient, with identifying details already blurred or cropped.','<div id="adCaseEditor"></div>')+'</div>';
+ if(mediaState!=='ready')return adPanel('Media storage is not ready',mediaFailure||'Wait for site media to load.',adButton('Retry loading','',true,'id="adResultRetry"'));
+ const items=cases.map(c=>'<button type="button" class="ad-case-item" data-case-id="'+esc(c.id)+'"><span class="ad-case-thumb"><img src="'+esc(caseImageUrl(c.before))+'" alt=""><img src="'+esc(caseImageUrl(c.after))+'" alt=""></span><span><strong>'+esc(c.title)+'</strong><small>'+esc(getProcedure(c.procedure)?.title||c.category)+' · '+(c.published?'Published':'Private draft')+'</small></span><span aria-hidden="true">›</span></button>').join('');
+ return '<div class="ad-edit-layout">'+adPanel('Before & after cases','Only published, consent-confirmed pairs appear on the website.','<div class="ad-case-list">'+items+'</div><div class="ad-actions">'+adButton('Add new case','plus',true,'id="adCaseNew"')+'</div>')+adPanel('Case editor','Upload two photographs from the same patient, with identifying details already blurred or cropped.','<div id="adCaseEditor"></div>')+'</div>'+treatmentVideosAdminMarkup();
 }
 function bindResultsAdmin(){
+ if($('#adResultRetry')){$('#adResultRetry').onclick=()=>loadSiteMedia();return;}
+ bindTreatmentVideosAdmin();
  const editor=$('#adCaseEditor');let id=null,urls=[],busy=false;
  const categories=['Face','Body','Reconstructive','Hair & skin'].map(value=>({value,label:value}));
  const clearUrls=()=>{urls.forEach(URL.revokeObjectURL);urls=[]};
  function edit(caseId){
   if(busy)return;clearUrls();id=caseId;
   const c=(siteMedia.cases||[]).find(x=>x.id===caseId)||{title:'',category:'Face',before:'',after:'',published:false,consent:false};
-  editor.innerHTML=adField('Case label (no patient name)','adCaseTitle',c.title,{max:100})+adSelect('Procedure category','adCaseCategory',categories,c.category)+'<div class="ad-case-previews">'+['before','after'].map(kind=>'<div><label for="adCase'+kind+'"> '+kind.charAt(0).toUpperCase()+kind.slice(1)+'</label><div class="ad-case-preview">'+(c[kind]?'<img src="'+esc(caseImageUrl(c[kind]))+'" id="adCasePreview'+kind+'" alt="'+kind+' photo">':'<img hidden id="adCasePreview'+kind+'" alt="'+kind+' photo"><span>Choose an image</span>')+'</div><input type="file" id="adCase'+kind+'" accept="image/jpeg,image/png,image/webp"></div>').join('')+'</div><p class="ad-subtle">Photos are resized and stripped of metadata before private upload. Use already anonymised images; no automatic face blur is applied to new uploads.</p><label class="ad-case-consent"><input type="checkbox" id="adCaseConsent" '+(c.consent?'checked':'')+'> I confirm these are genuine matched photos, identifying details are removed, and the patient has given permission for public website use.</label><label class="ad-case-consent"><input type="checkbox" id="adCasePublish" '+(c.published?'checked':'')+'> Publish this case on the public website</label><div class="ad-actions">'+adButton('Save case','check',true,'id="adCaseSave"')+(caseId?adButton('Remove case','',false,'id="adCaseRemove"'):'')+'</div><p id="adCaseError" class="ad-subtle" role="status"></p>';
+  editor.innerHTML=adField('Case label (no patient name)','adCaseTitle',c.title,{max:100})+adSelect('Procedure category','adCaseCategory',categories,c.category)+adSelect('Specific treatment','adCaseProcedure',treatmentOptions(),c.procedure||'')+adSelect('Comparison layout','adCaseCompare',[{value:'split',label:'Side by side only (different angles)'},{value:'wipe',label:'Side by side and slider (matched angles)'}],c.compare||'split')+'<div class="ad-case-previews">'+['before','after'].map(kind=>'<div><label for="adCase'+kind+'"> '+kind.charAt(0).toUpperCase()+kind.slice(1)+'</label><div class="ad-case-preview">'+(c[kind]?'<img src="'+esc(caseImageUrl(c[kind]))+'" id="adCasePreview'+kind+'" alt="'+kind+' photo">':'<img hidden id="adCasePreview'+kind+'" alt="'+kind+' photo"><span>Choose an image</span>')+'</div><input type="file" id="adCase'+kind+'" accept="image/jpeg,image/png,image/webp"></div>').join('')+'</div><p class="ad-subtle">Photos are resized and stripped of metadata before private upload. Use already anonymised images; no automatic face blur is applied to new uploads.</p><label class="ad-case-consent"><input type="checkbox" id="adCaseConsent" '+(c.consent?'checked':'')+'> I confirm these are genuine matched photos, identifying details are removed, and the patient has given permission for public website use.</label><label class="ad-case-consent"><input type="checkbox" id="adCasePublish" '+(c.published?'checked':'')+'> Publish this case on the public website</label><div class="ad-actions">'+adButton('Save case','check',true,'id="adCaseSave"')+(caseId?adButton('Remove case','',false,'id="adCaseRemove"'):'')+'</div><p id="adCaseError" class="ad-subtle" role="status"></p>';
   ['before','after'].forEach(kind=>$('#adCase'+kind).onchange=()=>{
    const file=$('#adCase'+kind).files[0];if(!file)return;
    const url=URL.createObjectURL(file);urls.push(url);const img=$('#adCasePreview'+kind);img.src=url;img.hidden=false;img.parentElement.querySelector('span')?.remove();$('#adCaseConsent').checked=false;
   });
+  $('#adCaseProcedure').onchange=()=>{const p=getProcedure($('#adCaseProcedure').value);if(p)$('#adCaseCategory').value=p.category;$('#adCaseConsent').checked=false;};
   $('#adCaseSave').onclick=async()=>{
    if(busy)return;
-   const b=$('#adCaseSave'),title=$('#adCaseTitle').value.trim(),category=$('#adCaseCategory').value,consent=$('#adCaseConsent').checked,published=$('#adCasePublish').checked;
+   const b=$('#adCaseSave'),title=$('#adCaseTitle').value.trim(),procedure=$('#adCaseProcedure').value,category=getProcedure(procedure)?.category||$('#adCaseCategory').value,consent=$('#adCaseConsent').checked,published=$('#adCasePublish').checked;
    const status=$('#adCaseError');if(!title||published&&!consent){status.textContent='Enter a case label and confirm consent before publishing.';return;}
    if(!c.before&&!$('#adCasebefore').files[0]||!c.after&&!$('#adCaseafter').files[0]){status.textContent='Choose both before and after photographs.';return;}
-   if((c.before==='case-facial-before.webp'||c.after==='case-facial-after.webp')&&Boolean($('#adCasebefore').files[0])!==Boolean($('#adCaseafter').files[0])){status.textContent='Upload both images together when replacing the original matched case.';return;}
+   if((/^case-(facial|nasal-profile)-/.test(c.before||'')||/^case-(facial|nasal-profile)-/.test(c.after||''))&&Boolean($('#adCasebefore').files[0])!==Boolean($('#adCaseafter').files[0])){status.textContent='Upload both images together when replacing the original matched case.';return;}
    busy=true;b.disabled=true;status.textContent='Preparing images and saving…';
    try{
     const pair={};
     for(const kind of ['before','after']){
      const file=$('#adCase'+kind).files[0];pair[kind]=file?await uploadCasePhoto(file):c[kind];
     }
-    const data=await mediaRequest('/api/media?op=cases',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'save',case:{id:id||undefined,title,category,...pair,consent,published}})});
+    const data=await mediaRequest('/api/media?op=cases',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'save',case:{id:id||undefined,title,category,procedure,compare:$('#adCaseCompare').value,...pair,consent,published}})});
     siteMedia.cases=data.cases;document.dispatchEvent(new Event('practice-media-ready'));clearUrls();renderAdminWorkspace('results');adToast(published?'Case published to the website.':'Private draft saved.');
    }catch(e){status.textContent=e.message}
    finally{busy=false;b.disabled=false}
@@ -257,6 +262,33 @@ function bindResultsAdmin(){
  $('#adCaseNew').onclick=()=>edit(null);
  $$('.ad-case-item').forEach(b=>b.onclick=()=>edit(b.dataset.caseId));
  edit((siteMedia.cases||[])[0]?.id||null);
+}
+function treatmentVideosAdminMarkup(){
+ const rows=(siteMedia.clips||[]).map(c=>'<button type="button" class="ad-case-item" data-clip-id="'+esc(c.id)+'"><span><strong>'+esc(c.title)+'</strong><small>'+esc(getProcedure(c.procedure)?.title||'Treatment')+' · '+(c.published?'Published':'Private draft')+'</small></span><span aria-hidden="true">›</span></button>').join('');
+ return '<div class="ad-edit-layout ad-treatment-videos">'+adPanel('Treatment videos','Upload compressed, approved MP4 clips to a specific treatment page.','<div class="ad-case-list">'+rows+'</div><div class="ad-actions">'+adButton('Add video','plus',true,'id="adClipNew"')+'</div>')+adPanel('Video editor','Choose the correct procedure and confirm the video is safe for public viewing.','<div id="adClipEditor"></div>')+'</div>';
+}
+function bindTreatmentVideosAdmin(){
+ const root=$('#adClipEditor');if(!root)return;
+ let busy=false;
+ function edit(id){
+  if(busy)return;
+  const c=(siteMedia.clips||[]).find(x=>x.id===id)||{title:'',procedure:'',file:'',published:false,consent:false};
+  root.innerHTML=adField('Video title (no patient name)','adClipTitle',c.title,{max:100})+adSelect('Specific treatment','adClipProcedure',treatmentOptions().slice(1),c.procedure||'')+(c.file?'<video class="ad-clip-preview" controls playsinline preload="none" src="/api/media?op=clip-asset&amp;file='+esc(c.file)+'"></video>':'')+'<label class="ad-field"><span>MP4 (up to 4 MB; compress and remove identifying details first)</span><input type="file" id="adClipFile" accept="video/mp4,.mp4"></label><label class="ad-case-consent"><input type="checkbox" id="adClipConsent" '+(c.consent?'checked':'')+'> I confirm the selected treatment is correct, the clip is de-identified and the practice has permission to publish it.</label><label class="ad-case-consent"><input type="checkbox" id="adClipPublish" '+(c.published?'checked':'')+'> Publish to this treatment page</label><div class="ad-actions">'+adButton('Save video','check',true,'id="adClipSave"')+(id?adButton('Remove video','',false,'id="adClipRemove"'):'')+'</div><p class="ad-subtle" role="status" id="adClipStatus"></p>';
+  const clearConsent=()=>$('#adClipConsent').checked=false;$('#adClipFile').onchange=clearConsent;$('#adClipProcedure').onchange=clearConsent;
+  $('#adClipSave').onclick=async()=>{
+   const status=$('#adClipStatus'),title=$('#adClipTitle').value.trim(),procedure=$('#adClipProcedure').value,published=$('#adClipPublish').checked,consent=$('#adClipConsent').checked,selected=$('#adClipFile').files[0],button=$('#adClipSave');
+   if(busy)return;if(!title||!procedure||(!c.file&&!selected)||published&&!consent||selected&&!consent){status.textContent='Choose a treatment, title, video and confirm permission and anonymisation.';return}
+   if(selected&&selected.size>4*1024*1024){status.textContent='Compress the MP4 to 4 MB or less before uploading.';return}
+   busy=true;button.disabled=true;status.textContent='Saving video…';
+   try{
+    let file=c.file;if(selected){const data=new FormData();data.append('file',selected);data.append('deidentified','true');file=(await mediaRequest('/api/media?op=clip-upload',{method:'POST',body:data})).file}
+    const data=await mediaRequest('/api/media?op=clips',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'save',clip:{id:id||undefined,title,procedure,file,published,consent}})});
+    siteMedia.clips=data.clips;document.dispatchEvent(new Event('practice-media-ready'));renderAdminWorkspace('results');adToast(published?'Treatment video published.':'Private video saved.');
+   }catch(e){status.textContent=e.message}finally{busy=false;button.disabled=false}
+  };
+  if(id)$('#adClipRemove').onclick=async()=>{if(busy||!confirm('Remove this video from the live treatment page?'))return;busy=true;try{const data=await mediaRequest('/api/media?op=clips',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'remove',id})});siteMedia.clips=data.clips;document.dispatchEvent(new Event('practice-media-ready'));renderAdminWorkspace('results');adToast('Video removed from the website.')}catch(e){$('#adClipStatus').textContent=e.message}finally{busy=false}};
+ }
+ $('#adClipNew').onclick=()=>edit(null);$$('[data-clip-id]').forEach(b=>b.onclick=()=>edit(b.dataset.clipId));edit((siteMedia.clips||[])[0]?.id||null);
 }
 async function uploadCasePhoto(file){
  if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('Choose a JPEG, PNG or WebP.');
@@ -278,7 +310,7 @@ const adminPageBinders={appointments:bindAppointments,homepage:bindHomepage,proc
 function renderWorkspace(section='overview'){
  if(!Object.hasOwn(adminPageBuilders,section))section='overview';activeAdminPage=section;
  const title=adminSections.find(x=>x[0]===section)[1];
- const descriptions={overview:'Manage your website and consultation workflow.',appointments:'Review requests and organise follow-ups.',homepage:'Manage the first impression of your practice.',procedures:'Edit the content and media of your surgery pages.',media:'Upload, preview and publish the website’s imagery.',results:'Manage consented before and after comparisons.',faqs:'Manage patient education and frequently asked questions.',profile:'Maintain your professional information and clinic details.',settings:'Manage website and consultation popup behaviour.'};
+ const descriptions={overview:'Manage your website and consultation workflow.',appointments:'Review requests and organise follow-ups.',homepage:'Manage the first impression of your practice.',procedures:'Edit the content and media of your surgery pages.',media:'Upload, preview and publish the website’s imagery.',results:'Manage consented comparisons and treatment videos.',faqs:'Manage patient education and frequently asked questions.',profile:'Maintain your professional information and clinic details.',settings:'Manage website and consultation popup behaviour.'};
  const groups=['Workspace','Website content','Configuration'];
  $('#adminView').innerHTML='<div class="ad-shell"><aside class="ad-sidebar" id="adminNavigation"><a class="ad-brand" href="#admin"><img class="ad-brand-mark" src="assets/'+placement('section|logo',null,'ss-aesthetics-logo.svg')+'" alt="SS Aesthetics"><div><strong>Samik Sharma</strong><small>Practice Studio</small></div></a><div class="ad-side-label">ADMIN WORKSPACE</div><nav class="ad-nav" aria-label="Admin navigation">'+groups.map(g=>'<div class="ad-nav-group"><span>'+esc(g)+'</span>'+adminSections.filter(x=>x[2]===g).map(([id,label])=>'<a href="#admin/'+id+'" class="'+(id===section?'ad-nav-active':'')+'" '+(id===section?'aria-current="page"':'')+'>'+aIcon(id,19)+'<span>'+esc(label)+'</span></a>').join('')+'</div>').join('')+'</nav><div class="ad-side-bottom"><div class="ad-preview-label"><i></i> Protected workspace</div><a href="#home" class="ad-public-link">'+aIcon('external',18)+' View website</a></div></aside><button type="button" class="ad-menu-scrim" aria-label="Close admin navigation" tabindex="-1"></button><div class="ad-main"><div class="ad-topbar"><div class="ad-top-left"><button class="ad-mobile-toggle" id="adMenuToggle" aria-expanded="false" aria-label="Toggle admin navigation" aria-controls="adminNavigation">'+aIcon('menu')+'</button><span class="ad-breadcrumb"><span class="ad-breadcrumb-prefix">Practice Studio <b>/</b> </span>'+esc(title)+'</span></div><div class="ad-top-right"><span class="ad-mode-pill">Admin workspace</span>'+adLink('View website','#home','external')+'<span class="ad-owner-avatar" title="Practice admin">SS</span></div></div><div class="ad-content"><div class="ad-page-head"><div><span class="ad-kicker">PRACTICE MANAGEMENT</span><h1>'+esc(title)+'</h1><p>'+esc(descriptions[section])+'</p></div>'+(section==='overview'?'<span class="ad-today">'+aIcon('clock',17)+' '+esc(new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}))+'</span>':'')+'</div>'+(['homepage','procedures','faqs','profile','settings'].includes(section)&&contentState!=='ready'?'<div class="ad-notice"><div><strong>'+esc(contentState==='loading'?'Loading live content…':'Published content could not be loaded')+'</strong><p>'+esc(contentFailure||'Wait for the current site settings before editing.')+'</p></div></div>':'')+adminPageBuilders[section]()+'<p class="ad-bottom-note">Protected admin workspace · Content and media are published to the live website · Consultation details remain private</p></div></div><div id="adToast" role="status" class="ad-toast" hidden></div></div>';
  const setAdminMenu=open=>{const shell=$('.ad-shell'),toggle=$('#adMenuToggle');shell.classList.toggle('ad-menu-open',open);toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Close admin navigation':'Open admin navigation')};

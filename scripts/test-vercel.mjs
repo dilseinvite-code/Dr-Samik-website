@@ -417,3 +417,52 @@ assert.equal((await body(await content(request('/api/content')))).content.slideT
 assert.match(html,/id="heroFilmBody"/);assert.match(html,/id="results"/);
 assert.match(html,/src="\.\/results.js"/);
 console.log('Passed seeded anonymised case, private uploads, consent enforcement, publication, withdrawal, and individual hero text.');
+
+// Procedure associations are explicit and cannot mislabel cross-category comparisons.
+assert.equal((await saveCase({...inAdmin,procedure:'hair-transplant'})).status,400);
+assert.equal((await saveCase({...inAdmin,procedure:'rhinoplasty'})).status,200);
+assert.equal((await body(await media(request('/api/media')))).cases[0].procedure,'rhinoplasty');
+assert.equal((await saveCase({...inAdmin,procedure:''})).status,200);
+// Approved videos are private until published, scoped by procedure, and seekable.
+const mp4=await readFile('site/assets/practice-team.mp4');
+const clipForm=()=>{const f=new FormData();f.append('file',new Blob([mp4],{type:'video/mp4'}),'qa.mp4');f.append('deidentified','true');return f};
+assert.equal((await media(request('/api/media?op=clip-upload',{method:'POST',headers:{origin},body:clipForm()}))).status,401);
+const newClip=await media(request('/api/media?op=clip-upload',{method:'POST',headers:{origin,cookie},body:clipForm()}));
+assert.equal(newClip.status,201);const clipFile=(await body(newClip)).file;
+const clipAsset='/api/media?op=clip-asset&file='+clipFile;
+assert.equal((await media(request(clipAsset))).status,404);
+const clip={title:'Test only',procedure:'hair-transplant',file:clipFile,consent:false,published:true};
+const saveClip=c=>post(media,'/api/media?op=clips',{action:'save',clip:c},cookie);
+assert.equal((await saveClip(clip)).status,400);
+assert.equal((await saveClip({...clip,consent:true,procedure:'invalid'})).status,400);
+const savedClip=(await body(await saveClip({...clip,consent:true}))).clips[0];assert.equal(savedClip.procedure,'hair-transplant');
+const publicState=await body(await media(request('/api/media')));assert.equal(publicState.clips[0].id,savedClip.id);assert.equal(publicState.clips[0].consent,undefined);
+const part=await media(request(clipAsset,{headers:{range:'bytes=0-31'}}));assert.equal(part.status,206);assert.deepEqual(Buffer.from(await part.arrayBuffer()),mp4.subarray(0,32));
+assert.equal((await media(request(clipAsset,{headers:{range:'bytes=99999999-'}}))).status,416);
+assert.equal((await saveClip({...savedClip,published:false})).status,200);
+assert.equal((await media(request(clipAsset))).status,404);
+assert.equal((await media(request(clipAsset,{headers:{cookie}}))).status,200);
+assert.equal((await post(media,'/api/media?op=clips',{action:'remove',id:savedClip.id},cookie)).status,200);
+const resultJS=await readFile('site/results.js','utf8');
+assert.match(resultJS,/c\.procedure===procedure/);
+assert.match(resultJS,/case-grid/);
+assert.match(resultJS,/not a recording of this specific treatment/);
+assert.match(app,/practice-detail-ready/);
+assert.match(app,/id="treatmentVideos"/);
+assert.match(app,/id="treatmentResults"/);
+assert.match(await readFile('site/style.css','utf8'),/object-fit:contain;object-position:center;position:absolute/);
+console.log('Passed procedure-scoped gallery, video upload, consent, range playback, private drafts and withdrawal.');
+// Both bundled comparisons publish independently; different angles cannot be overlaid.
+const seedList=(await body(await media(request('/api/media')))).cases;
+const nasal=seedList.find(c=>c.id==='nasal-profile-02');
+assert.equal(nasal.area,'nose');assert.equal(nasal.compare,'split');
+assert.equal((await media(request(caseAsset(nasal.before)))).status,200);
+assert.equal((await media(request(caseAsset(nasal.after)))).status,200);
+assert.equal((await saveCase({...nasal,consent:true,published:true,after:seed.after})).status,400);
+assert.equal((await saveCase({...nasal,consent:true,published:true,compare:'wipe'})).status,200);
+assert.equal((await body(await media(request('/api/media')))).cases.find(c=>c.id===nasal.id).compare,'split');
+assert.equal((await post(media,'/api/media?op=cases',{action:'remove',id:nasal.id},cookie)).status,200);
+assert.ok(!(await body(await media(request('/api/media')))).cases.some(c=>c.id===nasal.id));
+assert.equal((await media(request(caseAsset(nasal.before)))).status,404);
+assert.match(resultJS,/specific operation has not been confirmed/);
+console.log('Passed second anonymised pair, matching integrity, side-by-side restriction and persistent withdrawal.');
