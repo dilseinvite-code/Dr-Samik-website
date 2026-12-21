@@ -1,6 +1,10 @@
 'use strict';
 /* Protected practice workspace. Content and contact requests are stored server-side. */
 const builtInMedia=[
+ ['approved-hairline-planning.webp','Real hairline planning (technique unconfirmed)','Clinical','Hair & skin'],
+ ['approved-chest-planning.webp','Gynecomastia planning — source-labelled','Clinical','Body'],
+ ['practice-congress.webp','Dr. Sharma at NZAPSCON 2026','Profile','Practice gallery'],
+ ['practice-professional.webp','Dr. Sharma — professional portrait','Profile','Doctor portrait'],
  ['practice-formal.webp','Doctor formal portrait','Profile','Doctor portrait'],
  ['practice-theatre-detail.webp','Real surgeon under theatre lights','Clinical','Surgical care'],
  ['practice-team.webp','Real operating theatre','Clinical','Surgical care'],
@@ -50,9 +54,11 @@ function mediaSlots(){return [
  {key:'section|practice-surgeon',label:'Surgeon video cover',group:'Practice gallery',fallback:'practice-surgeon.webp'},
  {key:'section|practice-conference',label:'Academic conference photo',group:'Practice gallery',fallback:'practice-conference.webp'},
  ...journeyStages.map((j,i)=>({key:'journey|'+i,label:['Consultation','Individual planning','Treatment & follow-up'][i],group:'Patient journey',fallback:j.photo})),
+ {key:'section|practice-congress',label:'Congress photograph',group:'Practice gallery',fallback:'practice-congress.webp'},
+ {key:'section|practice-professional',label:'Professional photograph',group:'Practice gallery',fallback:'practice-professional.webp'},
  {key:'section|doctor',label:'Dr. Samik Sharma — portrait',group:'Doctor & branding',fallback:'practice-portrait.webp'},
  {key:'section|logo',label:'Website logo & favicon',group:'Doctor & branding',fallback:'ss-aesthetics-logo.svg'},
- ...BASE.flatMap(b=>[{key:'proc|'+b.id+'|image',label:getProcedure(b.id).title+' — card image',group:'Procedure pages',fallback:b.image,local:settings.edits[b.id]?.image},{key:'proc|'+b.id+'|hero',label:getProcedure(b.id).title+' — detail hero',group:'Procedure pages',fallback:b.hero||b.image,local:settings.edits[b.id]?.hero}])
+ ...BASE.flatMap(b=>[{key:'proc|'+b.id+'|image',label:getProcedure(b.id).title+' — card image',group:'Procedure pages',fallback:({'hair-transplant':'approved-hairline-planning.webp','gynecomastia':'approved-chest-planning.webp'})[b.id]||b.image,local:settings.edits[b.id]?.image},{key:'proc|'+b.id+'|hero',label:getProcedure(b.id).title+' — detail hero',group:'Procedure pages',fallback:({'hair-transplant':'approved-hairline-planning.webp','gynecomastia':'approved-chest-planning.webp'})[b.id]||b.hero||b.image,local:settings.edits[b.id]?.hero}])
 ]}
 function activeSlotImage(s){return placement(s.key,s.local,s.fallback)}
 
@@ -242,7 +248,7 @@ function bindResultsAdmin(){
    const b=$('#adCaseSave'),title=$('#adCaseTitle').value.trim(),procedure=$('#adCaseProcedure').value,category=getProcedure(procedure)?.category||$('#adCaseCategory').value,consent=$('#adCaseConsent').checked,published=$('#adCasePublish').checked;
    const status=$('#adCaseError');if(!title||published&&!consent){status.textContent='Enter a case label and confirm consent before publishing.';return;}
    if(!c.before&&!$('#adCasebefore').files[0]||!c.after&&!$('#adCaseafter').files[0]){status.textContent='Choose both before and after photographs.';return;}
-   if((/^case-(facial|nasal-profile)-/.test(c.before||'')||/^case-(facial|nasal-profile)-/.test(c.after||''))&&Boolean($('#adCasebefore').files[0])!==Boolean($('#adCaseafter').files[0])){status.textContent='Upload both images together when replacing the original matched case.';return;}
+   if((/^case-(facial|nasal-profile|male-chest|thigh|lower-face)-/.test(c.before||'')||/^case-(facial|nasal-profile|male-chest|thigh|lower-face)-/.test(c.after||''))&&Boolean($('#adCasebefore').files[0])!==Boolean($('#adCaseafter').files[0])){status.textContent='Upload both images together when replacing the original matched case.';return;}
    busy=true;b.disabled=true;status.textContent='Preparing images and saving…';
    try{
     const pair={};
@@ -264,7 +270,7 @@ function bindResultsAdmin(){
  edit((siteMedia.cases||[])[0]?.id||null);
 }
 function treatmentVideosAdminMarkup(){
- const rows=(siteMedia.clips||[]).map(c=>'<button type="button" class="ad-case-item" data-clip-id="'+esc(c.id)+'"><span><strong>'+esc(c.title)+'</strong><small>'+esc(getProcedure(c.procedure)?.title||'Treatment')+' · '+(c.published?'Published':'Private draft')+'</small></span><span aria-hidden="true">›</span></button>').join('');
+ const rows=(siteMedia.clips||[]).map(c=>'<button type="button" class="ad-case-item" data-clip-id="'+esc(c.id)+'"><span><strong>'+esc(c.title)+'</strong><small>'+esc(getProcedure(c.procedure)?.title||(c.area==='hair'?'Hairline planning':c.area==='practice'?'Practice footage':'Treatment'))+' · '+(c.published?'Published':'Private draft')+'</small></span><span aria-hidden="true">›</span></button>').join('');
  return '<div class="ad-edit-layout ad-treatment-videos">'+adPanel('Treatment videos','Upload compressed, approved MP4 clips to a specific treatment page.','<div class="ad-case-list">'+rows+'</div><div class="ad-actions">'+adButton('Add video','plus',true,'id="adClipNew"')+'</div>')+adPanel('Video editor','Choose the correct procedure and confirm the video is safe for public viewing.','<div id="adClipEditor"></div>')+'</div>';
 }
 function bindTreatmentVideosAdmin(){
@@ -273,11 +279,11 @@ function bindTreatmentVideosAdmin(){
  function edit(id){
   if(busy)return;
   const c=(siteMedia.clips||[]).find(x=>x.id===id)||{title:'',procedure:'',file:'',published:false,consent:false};
-  root.innerHTML=adField('Video title (no patient name)','adClipTitle',c.title,{max:100})+adSelect('Specific treatment','adClipProcedure',treatmentOptions().slice(1),c.procedure||'')+(c.file?'<video class="ad-clip-preview" controls playsinline preload="none" src="/api/media?op=clip-asset&amp;file='+esc(c.file)+'"></video>':'')+'<label class="ad-field"><span>MP4 (up to 4 MB; compress and remove identifying details first)</span><input type="file" id="adClipFile" accept="video/mp4,.mp4"></label><label class="ad-case-consent"><input type="checkbox" id="adClipConsent" '+(c.consent?'checked':'')+'> I confirm the selected treatment is correct, the clip is de-identified and the practice has permission to publish it.</label><label class="ad-case-consent"><input type="checkbox" id="adClipPublish" '+(c.published?'checked':'')+'> Publish to this treatment page</label><div class="ad-actions">'+adButton('Save video','check',true,'id="adClipSave"')+(id?adButton('Remove video','',false,'id="adClipRemove"'):'')+'</div><p class="ad-subtle" role="status" id="adClipStatus"></p>';
+  root.innerHTML=adField('Video title (no patient name)','adClipTitle',c.title,{max:100})+adSelect('Specific treatment','adClipProcedure',(c.area?treatmentOptions():treatmentOptions().slice(1)),c.procedure||'')+(c.file?'<video class="ad-clip-preview" controls playsinline preload="none" src="/api/media?op=clip-asset&amp;file='+esc(c.file)+'"></video>':'')+'<label class="ad-field"><span>MP4 (up to 4 MB; compress and remove identifying details first)</span><input type="file" id="adClipFile" accept="video/mp4,.mp4"></label><label class="ad-case-consent"><input type="checkbox" id="adClipConsent" '+(c.consent?'checked':'')+'> I confirm the selected treatment or anatomical label is correct, the clip is de-identified and the practice has permission to publish it.</label><label class="ad-case-consent"><input type="checkbox" id="adClipPublish" '+(c.published?'checked':'')+'> Publish on the website</label><div class="ad-actions">'+adButton('Save video','check',true,'id="adClipSave"')+(id?adButton('Remove video','',false,'id="adClipRemove"'):'')+'</div><p class="ad-subtle" role="status" id="adClipStatus"></p>';
   const clearConsent=()=>$('#adClipConsent').checked=false;$('#adClipFile').onchange=clearConsent;$('#adClipProcedure').onchange=clearConsent;
   $('#adClipSave').onclick=async()=>{
    const status=$('#adClipStatus'),title=$('#adClipTitle').value.trim(),procedure=$('#adClipProcedure').value,published=$('#adClipPublish').checked,consent=$('#adClipConsent').checked,selected=$('#adClipFile').files[0],button=$('#adClipSave');
-   if(busy)return;if(!title||!procedure||(!c.file&&!selected)||published&&!consent||selected&&!consent){status.textContent='Choose a treatment, title, video and confirm permission and anonymisation.';return}
+   if(busy)return;if(!title||(!procedure&&(!c.area||selected))||(!c.file&&!selected)||published&&!consent||selected&&!consent){status.textContent='Choose a treatment, title, video and confirm permission and anonymisation.';return}
    if(selected&&selected.size>4*1024*1024){status.textContent='Compress the MP4 to 4 MB or less before uploading.';return}
    busy=true;button.disabled=true;status.textContent='Saving video…';
    try{

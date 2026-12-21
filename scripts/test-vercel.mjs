@@ -435,8 +435,8 @@ const clip={title:'Test only',procedure:'hair-transplant',file:clipFile,consent:
 const saveClip=c=>post(media,'/api/media?op=clips',{action:'save',clip:c},cookie);
 assert.equal((await saveClip(clip)).status,400);
 assert.equal((await saveClip({...clip,consent:true,procedure:'invalid'})).status,400);
-const savedClip=(await body(await saveClip({...clip,consent:true}))).clips[0];assert.equal(savedClip.procedure,'hair-transplant');
-const publicState=await body(await media(request('/api/media')));assert.equal(publicState.clips[0].id,savedClip.id);assert.equal(publicState.clips[0].consent,undefined);
+const savedClip=(await body(await saveClip({...clip,consent:true}))).clips.find(c=>c.title==='Test only');assert.equal(savedClip.procedure,'hair-transplant');
+const publicState=await body(await media(request('/api/media')));assert.equal(publicState.clips.find(c=>c.id===savedClip.id).id,savedClip.id);assert.equal(publicState.clips.find(c=>c.id===savedClip.id).consent,undefined);
 const part=await media(request(clipAsset,{headers:{range:'bytes=0-31'}}));assert.equal(part.status,206);assert.deepEqual(Buffer.from(await part.arrayBuffer()),mp4.subarray(0,32));
 assert.equal((await media(request(clipAsset,{headers:{range:'bytes=99999999-'}}))).status,416);
 assert.equal((await saveClip({...savedClip,published:false})).status,200);
@@ -486,3 +486,27 @@ assert.match(updatedCSS,/data-photo="0"\] video\{object-fit:cover/);
 assert.match(updatedCSS,/hero-image:not\(\.chosen\)\{visibility:hidden!important/);
 assert.match(app,/data-jump-media/);
 console.log('Passed 38 procedure routes, 10 service groups, new admin content/media validation, full-bleed hero and adjustable split sliders.');
+
+// Additional consented, area-only comparisons are visible without invented surgical labels.
+const mediaRows=(await body(await media(request('/api/media')))).cases;
+assert.equal(mediaRows.filter(c=>c.area==='male-chest').length,3);
+assert.equal(mediaRows.filter(c=>c.area==='thigh').length,1);
+assert.equal(mediaRows.filter(c=>c.area==='lower-face').length,2);
+for(const c of mediaRows.filter(c=>['male-chest','thigh','lower-face'].includes(c.area))){
+ assert.equal(c.procedure,'');assert.equal(c.compare,'split');
+ assert.equal((await media(request(caseAsset(c.before)))).status,200);
+ assert.equal((await media(request(caseAsset(c.after)))).status,200);
+}
+const anatomy=(await body(await media(request('/api/media')))).clips.find(c=>c.id==='hairline-planning');
+assert.equal(anatomy.area,'hair');assert.equal(anatomy.procedure,'');
+const anatomyUrl='/api/media?op=clip-asset&file='+anatomy.file;
+assert.equal((await media(request(anatomyUrl,{headers:{range:'bytes=0-31'}}))).status,206);
+const anatomyAdmin=(await body(await media(request('/api/media',{headers:{cookie}})))).clips.find(c=>c.id===anatomy.id);
+assert.equal((await saveClip({...anatomyAdmin,published:false})).status,200);
+assert.equal((await media(request(anatomyUrl))).status,404);
+assert.equal((await saveClip({...anatomyAdmin,published:true})).status,200);
+const male=mediaRows.find(c=>c.id==='male-chest-frontal');
+assert.equal((await post(media,'/api/media?op=cases',{action:'remove',id:male.id},cookie)).status,200);
+assert.ok(!(await body(await media(request('/api/media')))).cases.some(c=>c.id===male.id));
+assert.equal((await media(request(caseAsset(male.before)))).status,404);
+console.log('Passed six new area-labelled comparisons, real anatomy clip, range playback, admin withdrawal and persistence.');

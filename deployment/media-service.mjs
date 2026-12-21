@@ -1,17 +1,21 @@
 import {randomUUID} from 'node:crypto';
 import {seedCaseImages} from './case-seed.mjs';
+import {approvedCaseRows} from './approved-case-seed.mjs';
+import {approvedClipRows,approvedClipFiles} from './approved-clip-seed.mjs';
 import {authenticated, sameOrigin, blobAuthOptions, response} from './admin-session.mjs';
 const ROOT='samik-editorial/v1/';
 const PREFIX=ROOT+'uploads/', META=ROOT+'metadata/', CONFIG=ROOT+'placements.json', CASES=ROOT+'cases.json', CASE_PREFIX=ROOT+'case-images/', CLIP_PREFIX=ROOT+'treatment-videos/';
 const MAX_BYTES=4*1024*1024;
 const UPLOAD=/^upload-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.(jpg|png|webp)$/;
-const BUILT_IN=new Set(['practice-formal.webp','practice-theatre-detail.webp','practice-team.webp','practice-surgeon.webp','practice-conference.webp','practice-portrait.webp','editorial-face-assessment.webp','editorial-body-assessment.webp','editorial-reconstructive-assessment.webp','editorial-hair-assessment.webp','clinical-rhinoplasty.webp','clinical-liposuction.webp','clinical-abdominoplasty.webp','clinical-face-neck-lift.webp','clinical-scar-revision.webp','clinical-burn-reconstruction.webp','clinical-eyelid-surgery.webp','clinical-fat-grafting.webp','clinical-microsurgery.webp','clinical-fue.webp','clinical-skin-assessment.webp','clinical-consultation.webp','clinical-planning.webp','clinical-follow-up.webp','clinical-theatre.webp','doctor.webp','ss-aesthetics-logo.svg']);
+const BUILT_IN=new Set(['approved-hairline-planning.webp','approved-chest-planning.webp','practice-congress.webp','practice-professional.webp','practice-formal.webp','practice-theatre-detail.webp','practice-team.webp','practice-surgeon.webp','practice-conference.webp','practice-portrait.webp','editorial-face-assessment.webp','editorial-body-assessment.webp','editorial-reconstructive-assessment.webp','editorial-hair-assessment.webp','clinical-rhinoplasty.webp','clinical-liposuction.webp','clinical-abdominoplasty.webp','clinical-face-neck-lift.webp','clinical-scar-revision.webp','clinical-burn-reconstruction.webp','clinical-eyelid-surgery.webp','clinical-fat-grafting.webp','clinical-microsurgery.webp','clinical-fue.webp','clinical-skin-assessment.webp','clinical-consultation.webp','clinical-planning.webp','clinical-follow-up.webp','clinical-theatre.webp','doctor.webp','ss-aesthetics-logo.svg']);
 import {PROCS,PROCEDURE_CATEGORY} from './procedure-catalog.mjs';
-const SLOTS=new Set([...Array.from({length:4},(_,i)=>[`hero|${i}|photo`,`hero|${i}|inset`]).flat(),...PROCS.flatMap(id=>[`proc|${id}|image`,`proc|${id}|hero`]),'section|theatre','section|practice-surgeon','section|practice-conference','section|doctor','section|logo',...Array.from({length:3},(_,i)=>`journey|${i}`)]);
+const SLOTS=new Set([...Array.from({length:4},(_,i)=>[`hero|${i}|photo`,`hero|${i}|inset`]).flat(),...PROCS.flatMap(id=>[`proc|${id}|image`,`proc|${id}|hero`]),'section|theatre','section|practice-surgeon','section|practice-conference','section|practice-congress','section|practice-professional','section|doctor','section|logo',...Array.from({length:3},(_,i)=>`journey|${i}`)]);
 const CASE_UPLOAD=/^case-[a-f0-9-]{36}\.webp$/;
-const SEED_CASES=[{id:'facial-case-01',title:'Facial case',category:'Face',area:'nose',compare:'wipe',before:'case-facial-before.webp',after:'case-facial-after.webp',published:true,consent:true},{id:'nasal-profile-02',title:'Nasal profile comparison',category:'Face',area:'nose',compare:'split',before:'case-nasal-profile-before.webp',after:'case-nasal-profile-after.webp',published:true,consent:true}];
+const SEED_CASES=[{id:'facial-case-01',title:'Facial case',category:'Face',area:'nose',compare:'wipe',before:'case-facial-before.webp',after:'case-facial-after.webp',published:true,consent:true},{id:'nasal-profile-02',title:'Nasal profile comparison',category:'Face',area:'nose',compare:'split',before:'case-nasal-profile-before.webp',after:'case-nasal-profile-after.webp',published:true,consent:true},...approvedCaseRows];
 const CLIP_REF=/^clip-[a-f0-9-]{36}\.mp4$/;
 
+const CASE_AREAS=new Set(['nose','male-chest','thigh','lower-face']);
+const validClipRef=f=>typeof f==='string'&&(CLIP_REF.test(f)||Object.hasOwn(approvedClipFiles,f));
 const CASE_CATEGORIES=['Face','Body','Reconstructive','Hair & skin'];
 const validCaseRef=f=>typeof f==='string'&&(CASE_UPLOAD.test(f)||Object.hasOwn(seedCaseImages,f));
 const validFile=f=>typeof f==='string'&&(UPLOAD.test(f)||BUILT_IN.has(f));
@@ -43,19 +47,23 @@ async function listAll(store,prefix,auth){
 async function readCases(store,auth){
  const {value,etag}=await readJson(store,CASES,auth);
  let cases=Array.isArray(value)?value:Array.isArray(value?.cases)?value.cases:SEED_CASES.map(c=>({...c}));
- if(value&&value.seedRevision!==2){
+ if(value&&Number(value.seedRevision||0)<2){
   cases=cases.map(c=>{const seed=SEED_CASES.find(x=>x.id===c.id&&x.before===c.before&&x.after===c.after);return seed?{...c,area:seed.area,compare:seed.compare}:c});
   if(!cases.some(c=>c.id===SEED_CASES[1].id))cases=[...cases,{...SEED_CASES[1]}];
  }
- const clips=Array.isArray(value?.clips)?value.clips:[];
+ let clips=Array.isArray(value?.clips)?value.clips:approvedClipRows.map(c=>({...c}));
+ if(value&&Number(value.seedRevision||0)<3){
+  cases=[...cases,...approvedCaseRows.filter(c=>!cases.some(x=>x.id===c.id)).map(c=>({...c}))];
+  clips=[...clips,...approvedClipRows.filter(c=>!clips.some(x=>x.id===c.id)).map(c=>({...c}))];
+ }
  return {cases,clips,etag};
 }
-const publicCases=cases=>cases.filter(c=>c.published===true&&c.consent===true).map(({id,title,category,before,after,procedure,area,compare})=>({id,title,category,before,after,procedure:PROCS.includes(procedure)?procedure:'',area:area==='nose'?area:'',compare:compare==='split'?'split':'wipe'}));
-const publicClips=clips=>clips.filter(c=>c.published===true&&c.consent===true&&PROCS.includes(c.procedure)&&CLIP_REF.test(c.file)).map(({id,title,procedure,file})=>({id,title,procedure,file}));
+const publicCases=cases=>cases.filter(c=>c.published===true&&c.consent===true).map(({id,title,category,before,after,procedure,area,compare})=>({id,title,category,before,after,procedure:PROCS.includes(procedure)?procedure:'',area:CASE_AREAS.has(area)?area:'',compare:compare==='split'?'split':'wipe'}));
+const publicClips=clips=>clips.filter(c=>c.published===true&&c.consent===true&&(PROCS.includes(c.procedure)||['hair','practice'].includes(c.area))&&validClipRef(c.file)).map(({id,title,procedure,file,area})=>({id,title,procedure:PROCS.includes(procedure)?procedure:'',file,area:area||''}));
 async function updateManifest(store,auth,key,change){
  for(let attempt=0;attempt<5;attempt++){
   const {cases,clips,etag}=await readCases(store,auth);
-  const manifest={cases,clips,seedRevision:2};
+  const manifest={cases,clips,seedRevision:3};
   const next=change(manifest[key]);
   if(!next)return null;
   manifest[key]=next;
@@ -128,8 +136,9 @@ export function createMediaHandler(store,env=process.env){
   try{
    if(op==='clip-asset'&&['GET','HEAD'].includes(request.method)){
     const file=url.searchParams.get('file')||'';
-    if(!auth||!CLIP_REF.test(file))return new Response('Not found',{status:404});
+    if(!auth||!validClipRef(file))return new Response('Not found',{status:404});
     if(!admin&&!publicClips((await readCases(store,auth)).clips).some(c=>c.file===file))return new Response('Not found',{status:404});
+    if(Object.hasOwn(approvedClipFiles,file))return clipResponse(request,Buffer.from(approvedClipFiles[file],'base64'));
     const result=await store.get(CLIP_PREFIX+file,{...options(auth),useCache:false});
     if(!result||result.statusCode!==200||!result.stream)return new Response('Not found',{status:404});
     return clipResponse(request,result.stream);
@@ -179,11 +188,12 @@ export function createMediaHandler(store,env=process.env){
      return clips?response({clips}):response({error:'Video not found.'},404);
     }
     const c=data.clip;
-    if(data.action!=='save'||!c||typeof c.title!=='string'||!c.title.trim()||c.title.trim().length>100||!PROCS.includes(c.procedure)||typeof c.file!=='string'||!CLIP_REF.test(c.file)||typeof c.published!=='boolean'||typeof c.consent!=='boolean'||c.published&&!c.consent||c.id&&typeof c.id!=='string')return response({error:'Choose a confirmed treatment and a permitted video before publishing.'},400);
-    const found=await store.get(CLIP_PREFIX+c.file,{...options(auth),useCache:false});
+    const seedClip=approvedClipRows.find(x=>x.id===c?.id&&x.file===c?.file);
+    if(data.action!=='save'||!c||typeof c.title!=='string'||!c.title.trim()||c.title.trim().length>100||(!PROCS.includes(c.procedure)&&!(seedClip&&!c.procedure))||!validClipRef(c.file)||(!CLIP_REF.test(c.file)&&!seedClip)||typeof c.published!=='boolean'||typeof c.consent!=='boolean'||c.published&&!c.consent||c.id&&typeof c.id!=='string')return response({error:'Choose a confirmed treatment and a permitted video before publishing.'},400);
+    if(!seedClip){const found=await store.get(CLIP_PREFIX+c.file,{...options(auth),useCache:false});
     if(!found||found.statusCode!==200)return response({error:'Video file missing.'},404);
-    await found.stream?.cancel();
-    const id=c.id||randomUUID(),entry={id,title:clean(c.title.trim(),'Treatment video',100),procedure:c.procedure,file:c.file,published:c.published,consent:c.consent};
+    await found.stream?.cancel();}
+    const id=c.id||randomUUID(),entry={id,title:clean(c.title.trim(),'Treatment video',100),procedure:c.procedure||'',area:seedClip?.area||'',file:c.file,published:c.published,consent:c.consent};
     const clips=await updateManifest(store,auth,'clips',items=>c.id&&!items.some(x=>x.id===id)||!c.id&&items.length>=40?null:c.id?items.map(x=>x.id===id?entry:x):[...items,entry]);
     return clips?response({clips}):response({error:'Video not found or gallery limit reached.'},404);
    }
