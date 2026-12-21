@@ -111,7 +111,7 @@ assert.equal((await post(enquiries,'/api/enquiries',{...callback,phone:'+1 202 5
 assert.equal((await enquiries(request('/api/enquiries'))).status,401);
 const detailHtml=await readFile('vercel-public/procedures/rhinoplasty.html','utf8');
 assert.ok(detailHtml.includes('<h1>Rhinoplasty</h1>')&&detailHtml.includes('rel="canonical"')&&detailHtml.includes('og:title'));
-assert.equal((await readFile('vercel-public/sitemap.xml','utf8')).split('<loc>').length,13);
+assert.equal((await readFile('vercel-public/sitemap.xml','utf8')).split('<loc>').length,40);
 for(const id of ['bookingConsent','bookingAge','bookingConcern','bookingDate'])assert.ok(html.includes(id)&&detailHtml.includes(id));
 // The floating public chat is independent of the booking form and survives static detail builds.
 for(const page of [html,detailHtml]){
@@ -326,7 +326,7 @@ async function startupTest(tag,reloading=false){
  assert.equal(c.siteReady,true);
 }
 await startupTest('home');await startupTest('home',true);await startupTest('admin/appointments',true);
-// Localized motion: a new slide retains the old photo until the wipe ends;
+// Exclusive hero scenes: a new slide immediately hides and pauses the old media;
  // rapid clicks and reduced-motion mode never leave stale layers behind.
 const heroLayerCode=app.slice(app.indexOf('function updateHeroLayers('),app.indexOf('// Keep the previously decoded photo'));
 function motionLayerTest(){
@@ -338,14 +338,14 @@ function motionLayerTest(){
  const c={siteReady:true,motionAllowed:()=>allowed,heroMotionTimer:null,$$:()=>layers,settings:{heroImages:{}},features:layers.map((_,i)=>({photo:'image-'+i})),placement:(_k,_local,fallback)=>fallback,clearTimeout:()=>{cleanup=null},setTimeout:fn=>{cleanup=fn;return 1},restartAnimation:(el,k)=>el.classList.add(k)};
  const run=(next,previous,animate=true)=>runInNewContext(heroLayerCode+'updateHeroLayers('+next+','+previous+','+animate+');',c);
  run(1,0);
- assert(layers[0].classes.has('motion-outgoing'));assert(layers[1].classes.has('chosen'));assert(layers[1].classes.has('motion-incoming'));
+ assert(!layers[0].classes.has('chosen'));assert(layers[1].classes.has('chosen'));assert(layers[1].classes.has('scene-enter'));
  run(3,1);
- assert(!layers[0].classes.has('motion-outgoing'));assert(layers[1].classes.has('motion-outgoing'));assert(layers[3].classes.has('motion-incoming'));
- cleanup();assert.equal(layers.filter(l=>l.classes.has('chosen')).length,1);assert(layers.every(l=>!l.classes.has('motion-outgoing')&&!l.classes.has('motion-incoming')));
+ assert(!layers[0].classes.has('scene-enter'));assert(!layers[1].classes.has('chosen'));assert(!layers[1].classes.has('scene-enter'));assert(layers[3].classes.has('scene-enter'));
+ cleanup();assert.equal(layers.filter(l=>l.classes.has('chosen')).length,1);assert(layers.every(l=>!l.classes.has('motion-outgoing')&&!l.classes.has('motion-incoming')&&!l.classes.has('scene-enter')));
  allowed=false;run(0,3);assert(layers[0].classes.has('chosen'));assert.equal(cleanup,null);
 }
 motionLayerTest();
-console.log('Passed layered hero transitions, rapid selection and reduced-motion behavior.');
+console.log('Passed exclusive hero transitions, rapid selection and reduced-motion behavior.');
 const schedulerCode=app.slice(app.indexOf('function scheduleBookingPopup(){'),app.indexOf("bookingName.addEventListener('input'"));
 function popupTest(routeView='home',enabled=true,delay=4){
  let scheduled,scheduledDelay,opened=0;
@@ -465,4 +465,22 @@ assert.equal((await post(media,'/api/media?op=cases',{action:'remove',id:nasal.i
 assert.ok(!(await body(await media(request('/api/media')))).cases.some(c=>c.id===nasal.id));
 assert.equal((await media(request(caseAsset(nasal.before)))).status,404);
 assert.match(resultJS,/specific operation has not been confirmed/);
-console.log('Passed second anonymised pair, matching integrity, side-by-side restriction and persistent withdrawal.');
+console.log('Passed second anonymised pair, matching integrity, different-angle marker and persistent withdrawal.');
+
+// The poster catalogue is available to visitors, admins, and the server's content/media validators.
+const {PROCEDURE_CATEGORY:posterCatalogue}=await import('../deployment/procedure-catalog.mjs');
+const posterRows=runInNewContext('('+app.match(/const procedures=(\[[\s\S]*?\]);\n\nconst BASE=/)[1]+')',Object.create(null));
+assert.equal(posterRows.length,38);assert.equal(new Set(posterRows.map(p=>p.group)).size,10);
+assert.equal(new Set(posterRows.map(p=>p.id)).size,38);
+for(const p of posterRows){assert.equal(posterCatalogue[p.id],p.category);assert.match(await readFile('vercel-public/procedures/'+p.id+'.html','utf8'),/<main id="detailView">/);await readFile('site/assets/'+p.image);}
+assert.equal((await post(content,'/api/content',{action:'save',patch:{edits:{'breast-augmentation':{title:'Breast augmentation - test'}}}},cookie)).status,200);
+assert.equal((await json('POST','/api/media/placements',{placements:{'proc|gynecomastia|image':'clinical-planning.webp'}},cookie)).status,200);
+const newTreatmentCase=await saveCase({...draft,title:'New procedure QA',category:'Body',procedure:'gynecomastia',before,after,published:false});assert.equal(newTreatmentCase.status,200);
+const newCaseRow=(await body(newTreatmentCase)).cases.find(c=>c.title==='New procedure QA');assert.ok(newCaseRow);
+assert.equal((await post(media,'/api/media?op=cases',{action:'remove',id:newCaseRow.id},cookie)).status,200);
+assert.match(resultJS,/results-adjustable/);assert.match(resultJS,/Different camera angles/);
+const updatedCSS=await readFile('site/style.css','utf8');
+assert.match(updatedCSS,/data-photo="0"\] video\{object-fit:cover/);
+assert.match(updatedCSS,/hero-image:not\(\.chosen\)\{visibility:hidden!important/);
+assert.match(app,/data-jump-media/);
+console.log('Passed 38 procedure routes, 10 service groups, new admin content/media validation, full-bleed hero and adjustable split sliders.');

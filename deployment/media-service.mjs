@@ -6,12 +6,12 @@ const PREFIX=ROOT+'uploads/', META=ROOT+'metadata/', CONFIG=ROOT+'placements.jso
 const MAX_BYTES=4*1024*1024;
 const UPLOAD=/^upload-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.(jpg|png|webp)$/;
 const BUILT_IN=new Set(['practice-formal.webp','practice-theatre-detail.webp','practice-team.webp','practice-surgeon.webp','practice-conference.webp','practice-portrait.webp','editorial-face-assessment.webp','editorial-body-assessment.webp','editorial-reconstructive-assessment.webp','editorial-hair-assessment.webp','clinical-rhinoplasty.webp','clinical-liposuction.webp','clinical-abdominoplasty.webp','clinical-face-neck-lift.webp','clinical-scar-revision.webp','clinical-burn-reconstruction.webp','clinical-eyelid-surgery.webp','clinical-fat-grafting.webp','clinical-microsurgery.webp','clinical-fue.webp','clinical-skin-assessment.webp','clinical-consultation.webp','clinical-planning.webp','clinical-follow-up.webp','clinical-theatre.webp','doctor.webp','ss-aesthetics-logo.svg']);
-const PROCS=['rhinoplasty','liposuction','tummy-tuck','face-neck-lift','scar-revision','burns-reconstruction','eyelid-surgery','fat-grafting','microsurgery','hair-transplant','skin-treatment'];
+import {PROCS,PROCEDURE_CATEGORY} from './procedure-catalog.mjs';
 const SLOTS=new Set([...Array.from({length:4},(_,i)=>[`hero|${i}|photo`,`hero|${i}|inset`]).flat(),...PROCS.flatMap(id=>[`proc|${id}|image`,`proc|${id}|hero`]),'section|theatre','section|practice-surgeon','section|practice-conference','section|doctor','section|logo',...Array.from({length:3},(_,i)=>`journey|${i}`)]);
 const CASE_UPLOAD=/^case-[a-f0-9-]{36}\.webp$/;
 const SEED_CASES=[{id:'facial-case-01',title:'Facial case',category:'Face',area:'nose',compare:'wipe',before:'case-facial-before.webp',after:'case-facial-after.webp',published:true,consent:true},{id:'nasal-profile-02',title:'Nasal profile comparison',category:'Face',area:'nose',compare:'split',before:'case-nasal-profile-before.webp',after:'case-nasal-profile-after.webp',published:true,consent:true}];
 const CLIP_REF=/^clip-[a-f0-9-]{36}\.mp4$/;
-const PROCEDURE_CATEGORY=Object.fromEntries(PROCS.map((id,i)=>[id,['Face','Body','Body','Face','Reconstructive','Reconstructive','Face','Body','Reconstructive','Hair & skin','Hair & skin'][i]]));
+
 const CASE_CATEGORIES=['Face','Body','Reconstructive','Hair & skin'];
 const validCaseRef=f=>typeof f==='string'&&(CASE_UPLOAD.test(f)||Object.hasOwn(seedCaseImages,f));
 const validFile=f=>typeof f==='string'&&(UPLOAD.test(f)||BUILT_IN.has(f));

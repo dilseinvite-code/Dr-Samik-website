@@ -2,7 +2,7 @@
 const STATIC=__ASSETS__;
 const MAX_BYTES=8*1024*1024;
 const UPLOAD=/^upload-[a-f0-9-]{36}\.(jpg|png|webp)$/;
-const REAL_PROCS=['rhinoplasty','liposuction','tummy-tuck','face-neck-lift','scar-revision','burns-reconstruction','eyelid-surgery','fat-grafting','microsurgery','hair-transplant','skin-treatment'];
+const REAL_PROCS=["rhinoplasty","face-neck-lift","eyelid-surgery","otoplasty","thread-lifts","liposuction","tummy-tuck","body-sculpting","mommy-makeover","breast-augmentation","breast-reduction","mastopexy","post-cancer-breast-reconstruction","gynecomastia","male-body-contouring","jawline-definition","hair-transplant","prp-therapy","beard-eyebrow-restoration","post-trauma-reconstruction","limb-salvage","microsurgery","cleft-lip-palate","burns-reconstruction","scar-revision","keloid-management","hand-trauma","tendon-nerve-repair","congenital-hand-anomalies","tumor-excision","skin-cancer-reconstruction","complex-wounds","botox-fillers","chemical-peels","skin-boosters","laser-resurfacing","fat-grafting","skin-treatment"];
 const VALID_SLOTS=new Set([
  ...Array.from({length:4},(_,i)=>['hero|'+i+'|photo','hero|'+i+'|inset']).flat(),
  ...REAL_PROCS.flatMap(id=>['proc|'+id+'|image','proc|'+id+'|hero']),

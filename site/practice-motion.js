@@ -17,10 +17,10 @@
    const shouldPlay=ready&&desktop.matches&&!savedData&&defaultPhoto&&!home.hidden&&inView&&!document.hidden&&!document.querySelector('dialog[open]')&&layer.classList.contains('chosen')&&!document.querySelector('.hero-feature-tag').classList.contains('paused');
    if(shouldPlay){if(!film.getAttribute('src'))film.src=film.dataset.src;film.play().catch(()=>{})}
    else film.pause();
-   if(!defaultPhoto||!desktop.matches||savedData)film.classList.remove('film-playing');
+   if(!layer.classList.contains('chosen')||!defaultPhoto||!desktop.matches||savedData)film.classList.remove('film-playing');
   }
  };
- for(const film of films){film.addEventListener('playing',()=>film.classList.add('film-playing'));film.addEventListener('error',()=>film.classList.remove('film-playing'))}
+ for(const film of films){film.addEventListener('playing',()=>{if(film.closest('.hero-image').classList.contains('chosen'))film.classList.add('film-playing');else{film.pause();film.classList.remove('film-playing')}});film.addEventListener('error',()=>film.classList.remove('film-playing'))}
  if('IntersectionObserver' in window)new IntersectionObserver(([entry])=>{inView=entry.isIntersecting;sync()},{threshold:.15}).observe(document.querySelector('.hero-main'));
  else inView=true;
  const observer=new MutationObserver(sync);

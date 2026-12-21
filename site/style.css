@@ -830,27 +830,35 @@ body.admin-mode .floating-whatsapp,body:has(dialog[open]) .floating-whatsapp{dis
 }
 @media(prefers-reduced-motion:reduce){.cinematic-hero .hero-copy-change *{animation:none!important}}
 
-/* Preserve the source media aspect ratio. A genuine editorial split makes the
-   natural wide and portrait footage legible without enlarging/cropping it. */
+/* One exclusive media scene at a time. The wide first film fills the
+   cinematic canvas; other scenes remain independent of its aspect ratio. */
 @media(min-width:761px){
- .cinematic-hero .hero-main{height:clamp(580px,45vw,790px)}
- .cinematic-hero .hero-image[data-photo="0"],.cinematic-hero .hero-image[data-photo="1"]{inset:0 3.5% 0 44%;background-position:center;background-size:contain;background-repeat:no-repeat;background-color:transparent}
- .cinematic-hero .hero-image[data-photo="0"] video,.cinematic-hero .hero-image[data-photo="1"] video{object-fit:contain;object-position:center;position:absolute;inset:0;width:100%;height:100%;max-height:100%}
- .cinematic-hero .hero-main[data-active-hero="0"]::before,.cinematic-hero .hero-main[data-active-hero="1"]::before{background:linear-gradient(90deg,#21191e 0%,#21191e 36%,#21191e33 45%,transparent 60%)}
- .cinematic-hero .hero-copy{width:min(43%,790px)}
- .cinematic-hero #heroTitle{font-size:clamp(54px,5.5vw,104px)}
- .cinematic-hero .cinema-profile{right:4%;bottom:5%}
- .cinematic-hero .hero-main[data-active-hero="0"] .cinema-profile,.cinematic-hero .hero-main[data-active-hero="1"] .cinema-profile{background:#21191eee}
+ .cinematic-hero .hero-main{height:clamp(580px,47vw,790px)}
+ .cinematic-hero .hero-image[data-photo="0"]{inset:0;background-size:cover;background-position:67% center;background-color:#21191e}
+ .cinematic-hero .hero-image[data-photo="0"] video{object-fit:cover;object-position:67% center;position:absolute;inset:0;width:100%;height:100%}
+ .cinematic-hero .hero-image[data-photo="1"]{inset:0 3.5% 0 44%;background-position:center;background-size:contain;background-repeat:no-repeat;background-color:#21191e}
+ .cinematic-hero .hero-image[data-photo="1"] video{object-fit:contain;object-position:center;position:absolute;inset:0;width:100%;height:100%;max-height:100%}
+ .cinematic-hero .hero-main[data-active-hero="0"]::before{background:linear-gradient(90deg,rgba(24,18,22,.96),rgba(24,18,22,.83) 24%,rgba(24,18,22,.46) 51%,rgba(24,18,22,.07) 84%),linear-gradient(0deg,rgba(24,18,22,.55),transparent 27%)}
+ .cinematic-hero .hero-main[data-active-hero="1"]::before{background:linear-gradient(90deg,#21191e 0%,#21191e 36%,#21191e33 45%,transparent 60%)}
+ .cinematic-hero .hero-copy{width:min(54%,830px)}
+ .cinematic-hero #heroTitle{font-size:clamp(62px,6.45vw,118px)}
+ .cinematic-hero .hero-main[data-active-hero="1"] .hero-copy{width:min(43%,790px)}
+ .cinematic-hero .hero-main[data-active-hero="1"] #heroTitle{font-size:clamp(54px,5.5vw,104px)}
 }
 @media(min-width:761px) and (max-width:1000px){
- .cinematic-hero .hero-copy{width:49%}
- .cinematic-hero #heroTitle{font-size:clamp(48px,5.9vw,65px)}
- .cinematic-hero .hero-image[data-photo="0"],.cinematic-hero .hero-image[data-photo="1"]{left:49%;right:2%}
+ .cinematic-hero .hero-main[data-active-hero="1"] .hero-copy{width:49%}
+ .cinematic-hero .hero-main[data-active-hero="1"] #heroTitle{font-size:clamp(48px,5.9vw,65px)}
+ .cinematic-hero .hero-image[data-photo="1"]{left:49%;right:2%}
 }
 @media(max-width:760px){
  .cinematic-hero .hero-image[data-photo="0"],.cinematic-hero .hero-image[data-photo="1"]{inset:0;background-size:100% auto;background-position:center top;background-repeat:no-repeat;background-color:#21191e}
 }
-
+.cinematic-hero .hero-image:not(.chosen){visibility:hidden!important;opacity:0!important;pointer-events:none;animation:none!important;transition:none!important}
+.cinematic-hero .hero-image.chosen{visibility:visible;opacity:1;transition:none;z-index:1;clip-path:none}
+.cinematic-hero .hero-image:not(.chosen) video{visibility:hidden!important;opacity:0!important}
+@keyframes exclusiveSceneEnter{from{opacity:.15}to{opacity:1}}
+@media(prefers-reduced-motion:no-preference){.cinematic-hero .hero-image.chosen.scene-enter{animation:exclusiveSceneEnter .6s ease-out both}}
+@media(prefers-reduced-motion:reduce){.cinematic-hero .hero-image.chosen.scene-enter{animation:none}}
 /* A collection rather than a single oversized comparison. */
 .results-layout{display:block}
 .results-intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,.66fr);align-items:end;column-gap:50px;margin:0 0 36px}
@@ -906,3 +914,17 @@ body.admin-mode .floating-whatsapp,body:has(dialog[open]) .floating-whatsapp{dis
 }
 
 .case-layout-note{font-size:12px;line-height:1.4;color:var(--muted);max-width:125px;text-align:right}.related-case-head{margin-top:34px}
+
+/* The expanded service catalogue uses readable wrapping on desktop and swipeable filters on phones. */
+@media(min-width:761px){.catalogue-tools{align-items:flex-start;gap:20px}.catalogue-tools .filters{flex:1;min-width:0;flex-wrap:wrap;gap:7px}.catalogue-tools .search-box{flex:none;margin-top:5px}}
+.procedure-card .image-chip{max-width:calc(100% - 18px);white-space:normal;text-align:left}
+.case-card .results-adjustable{position:relative;display:grid;grid-template-columns:minmax(0,var(--comparison)) minmax(0,1fr);gap:0;aspect-ratio:1.64;isolation:isolate}
+.case-card .results-adjustable figure{height:100%;min-width:0;aspect-ratio:auto}
+.case-card .results-adjustable img{object-fit:contain;width:100%;height:100%}
+.case-card .results-adjustable .results-before{border-right:1px solid #fff}
+.case-angle-note{font-size:12px;color:var(--muted);margin:11px 0 0;line-height:1.5}
+@media(max-width:760px){.case-card .results-adjustable{aspect-ratio:1.25}}
+
+.detail-hero-actions{display:flex;align-items:center;flex-wrap:wrap;gap:18px;margin-top:16px}.detail-hero-actions .text-link{color:var(--wine);min-height:44px;text-align:left}.treatment-media{scroll-margin-top:87px}
+.detail-hero .copy{min-width:0}.detail-hero h1{max-width:100%;overflow-wrap:anywhere}.procedure-card .card-copy h3,.curated-card h3{overflow-wrap:anywhere}
+@media(min-width:761px) and (max-width:1100px){.detail-hero h1{font-size:clamp(43px,5.6vw,66px)}}

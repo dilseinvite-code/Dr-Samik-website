@@ -3,7 +3,8 @@ import {authenticated,sameOrigin,blobAuthOptions,configured,response} from './ad
 
 const ROOT='samik-editorial/v1/';
 const CONTENT=ROOT+'content.json', INBOX=ROOT+'consultation-inbox.json';
-const PROCS=new Set(['rhinoplasty','liposuction','tummy-tuck','face-neck-lift','scar-revision','burns-reconstruction','eyelid-surgery','fat-grafting','microsurgery','hair-transplant','skin-treatment']);
+import {PROCS as PROCEDURE_IDS} from './procedure-catalog.mjs';
+const PROCS=new Set(PROCEDURE_IDS);
 const STATUSES=new Set(['New','Contacted','Scheduled','Completed','Closed']);
 const ID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const record=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
