@@ -501,9 +501,23 @@ const anatomy=(await body(await media(request('/api/media')))).clips.find(c=>c.i
 assert.equal(anatomy.area,'hair');assert.equal(anatomy.procedure,'');
 const anatomyUrl='/api/media?op=clip-asset&file='+anatomy.file;
 assert.equal((await media(request(anatomyUrl,{headers:{range:'bytes=0-31'}}))).status,206);
+const anatomyPoster='/api/media?op=clip-poster&file='+anatomy.file;
+for(const file of ['clip-hairline-planning.mp4','clip-world-surgery-day.mp4']){
+ const posterUrl='/api/media?op=clip-poster&file='+file;
+ const poster=await media(request(posterUrl));
+ assert.equal(poster.status,200);
+ assert.equal(poster.headers.get('content-type'),'image/webp');
+ assert.equal(Buffer.from(await poster.arrayBuffer()).subarray(0,4).toString(),'RIFF');
+ const head=await media(request(posterUrl,{method:'HEAD'}));
+ assert.equal(head.status,200);
+ assert.equal((await head.arrayBuffer()).byteLength,0);
+}
+assert.equal((await media(request('/api/media?op=clip-poster&file=unknown.mp4'))).status,404);
 const anatomyAdmin=(await body(await media(request('/api/media',{headers:{cookie}})))).clips.find(c=>c.id===anatomy.id);
 assert.equal((await saveClip({...anatomyAdmin,published:false})).status,200);
 assert.equal((await media(request(anatomyUrl))).status,404);
+assert.equal((await media(request(anatomyPoster))).status,404);
+assert.equal((await media(request(anatomyPoster,{headers:{cookie}}))).status,200);
 assert.equal((await saveClip({...anatomyAdmin,published:true})).status,200);
 const male=mediaRows.find(c=>c.id==='male-chest-frontal');
 assert.equal((await post(media,'/api/media?op=cases',{action:'remove',id:male.id},cookie)).status,200);

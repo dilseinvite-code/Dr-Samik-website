@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {seedCaseImages} from './case-seed.mjs';
 import {approvedCaseRows} from './approved-case-seed.mjs';
 import {approvedClipRows,approvedClipFiles} from './approved-clip-seed.mjs';
+import {approvedClipPosters} from './approved-clip-posters.mjs';
 import {authenticated, sameOrigin, blobAuthOptions, response} from './admin-session.mjs';
 const ROOT='samik-editorial/v1/';
 const PREFIX=ROOT+'uploads/', META=ROOT+'metadata/', CONFIG=ROOT+'placements.json', CASES=ROOT+'cases.json', CASE_PREFIX=ROOT+'case-images/', CLIP_PREFIX=ROOT+'treatment-videos/';
@@ -134,6 +135,12 @@ export function createMediaHandler(store,env=process.env){
   const admin=authenticated(request,env);
   const auth=blobAuthOptions(env,request);
   try{
+   if(op==='clip-poster'&&['GET','HEAD'].includes(request.method)){
+    const file=url.searchParams.get('file')||'';
+    if(!auth||!Object.hasOwn(approvedClipPosters,file))return new Response('Not found',{status:404});
+    if(!admin&&!publicClips((await readCases(store,auth)).clips).some(c=>c.file===file))return new Response('Not found',{status:404});
+    return new Response(request.method==='HEAD'?null:Buffer.from(approvedClipPosters[file],'base64'),{headers:{'Content-Type':'image/webp','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+   }
    if(op==='clip-asset'&&['GET','HEAD'].includes(request.method)){
     const file=url.searchParams.get('file')||'';
     if(!auth||!validClipRef(file))return new Response('Not found',{status:404});

@@ -39,11 +39,18 @@
  }
  const approvedClips=()=> (siteMedia.clips||[]).filter(c=>publicCase(c)&&((c.procedure&&getProcedure(c.procedure))||['hair','practice'].includes(c.area)));
  function videoCard(c,link=false){
-  const url='/api/media?op=clip-asset&file='+encodeURIComponent(c.file);
-  return '<article class="treatment-video-card"><div class="treatment-video-frame"><video controls playsinline preload="none" src="'+esc(url)+'" aria-label="'+esc(c.title)+'"></video></div><h4>'+esc(c.title)+'</h4>'+(link&&c.procedure&&getProcedure(c.procedure)?'<a class="case-link" href="/procedures/'+esc(c.procedure)+'">'+esc(getProcedure(c.procedure).title)+' ↗</a>':c.area==='hair'&&!c.procedure?'<p class="case-angle-note">Hairline planning; the specific technique is not confirmed.</p>':'')+'</article>';
+  const url='/api/media?op=clip-asset&file='+encodeURIComponent(c.file),poster=clipPosterUrl(c.file);
+  return '<article class="treatment-video-card"><div class="treatment-video-frame"><video controls playsinline preload="'+(poster?'none':'metadata')+'" '+(poster?'poster="'+esc(poster)+'" ':'')+'src="'+esc(url)+'" aria-label="'+esc(c.title)+'"></video>'+(poster?'<button type="button" class="clip-preview-play" aria-label="Play '+esc(c.title)+'"><span aria-hidden="true">▶</span></button>':'')+'</div><h4>'+esc(c.title)+'</h4>'+(link&&c.procedure&&getProcedure(c.procedure)?'<a class="case-link" href="/procedures/'+esc(c.procedure)+'">'+esc(getProcedure(c.procedure).title)+' ↗</a>':c.area==='hair'&&!c.procedure?'<p class="case-angle-note">Hairline planning; the specific technique is not confirmed.</p>':'')+'</article>';
  }
  function wireVideos(root){
-  root.querySelectorAll('video').forEach(video=>video.addEventListener('play',()=>document.querySelectorAll('.treatment-video-card video').forEach(other=>{if(other!==video)other.pause()})));
+  root.querySelectorAll('video').forEach(video=>{
+   const play=video.parentElement.querySelector('.clip-preview-play');
+   play?.addEventListener('click',()=>video.play().catch(()=>{play.hidden=false}));
+   video.addEventListener('play',()=>{
+    if(play)play.hidden=true;
+    document.querySelectorAll('.treatment-video-card video').forEach(other=>{if(other!==video)other.pause()});
+   });
+  });
  }
  function renderHomeClips(){
   const root=document.getElementById('approvedTreatmentClips');if(!root)return;
