@@ -510,3 +510,21 @@ assert.equal((await post(media,'/api/media?op=cases',{action:'remove',id:male.id
 assert.ok(!(await body(await media(request('/api/media')))).cases.some(c=>c.id===male.id));
 assert.equal((await media(request(caseAsset(male.before)))).status,404);
 console.log('Passed six new area-labelled comparisons, real anatomy clip, range playback, admin withdrawal and persistence.');
+
+// All procedure previews have distinct, local, labelled illustration assets.
+const illustrationMap=JSON.parse(app.match(/const CATALOGUE_ILLUSTRATIONS=Object\.freeze\((\{[^\n]+\})\);/)[1]);
+assert.equal(Object.keys(illustrationMap).length,38);
+assert.equal(new Set(Object.values(illustrationMap)).size,38);
+for(const p of posterRows){
+ const asset=illustrationMap[p.id];
+ assert.ok(asset);
+ const bytes=await readFile('site/assets/'+asset);
+ assert.equal(bytes.subarray(0,4).toString(),'RIFF');
+ assert.ok(bytes.length<400_000);
+ assert.ok(bytes.equals(await readFile('vercel-public/assets/'+asset)));
+}
+assert.equal((await json('POST','/api/media/placements',{placements:{'proc|otoplasty|image':illustrationMap.otoplasty}},cookie)).status,200);
+assert.match(app,/cataloguePhoto\(p,photosUsed\)/);
+assert.match(app,/cataloguePhoto\(p,used\)/);
+assert.match(html,/AI-generated treatment illustrations; not patient results/);
+console.log('Passed 38 unique local illustrated catalogue cards and admin image assignment.');

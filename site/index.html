@@ -55,10 +55,10 @@
       <p class="eyebrow">EXPLORE BY SPECIALTY</p>
       <h2>Explore<br><em>procedures.</em></h2>
       <div class="index-list" role="group" aria-label="Featured specialties">
-        <button class="index-row chosen" data-feature="0" aria-pressed="true"><span>Face</span><small>01</small></button>
-        <button class="index-row" data-feature="1" aria-pressed="false"><span>Body</span><small>02</small></button>
-        <button class="index-row" data-feature="2" aria-pressed="false"><span>Reconstructive</span><small>03</small></button>
-        <button class="index-row" data-feature="3" aria-pressed="false"><span>Hair &amp; skin</span><small>04</small></button>
+        <button class="index-row chosen" data-feature="0" style="--specialty-image:url(assets/clinical-eyelid-surgery.webp)" aria-pressed="true"><span>Face</span><small>01</small></button>
+        <button class="index-row" data-feature="1" style="--specialty-image:url(assets/clinical-abdominoplasty.webp)" aria-pressed="false"><span>Body</span><small>02</small></button>
+        <button class="index-row" data-feature="2" style="--specialty-image:url(assets/clinical-microsurgery.webp)" aria-pressed="false"><span>Reconstructive</span><small>03</small></button>
+        <button class="index-row" data-feature="3" style="--specialty-image:url(assets/catalogue-prp-therapy.webp)" aria-pressed="false"><span>Hair &amp; skin</span><small>04</small></button>
       </div>
       <div class="index-feature" aria-live="polite">
       <a href="/procedures/rhinoplasty" class="hero-inset" hidden id="insetLink" aria-label="Explore featured procedure">
@@ -73,7 +73,7 @@
     </aside>
   </section>
   <section class="curated content-width" aria-labelledby="curatedTitle">
-    <div class="curated-heading reveal"><span class="eyebrow">THE PROCEDURE EDIT</span><h2 id="curatedTitle">Surgery,<br><em>thoughtfully<br> considered.</em></h2><div class="curated-controls"><button id="curatedPrev" aria-label="Previous procedures">‹</button><button id="curatedNext" aria-label="Next procedures">›</button><span id="curatedIndex">01 / 04</span></div></div>
+    <div class="curated-heading reveal"><span class="eyebrow">THE PROCEDURE EDIT</span><h2 id="curatedTitle">Surgery,<br><em>thoughtfully<br> considered.</em></h2><p class="curated-disclosure">AI-generated illustrations</p><div class="curated-controls"><button id="curatedPrev" aria-label="Previous procedures">‹</button><button id="curatedNext" aria-label="Next procedures">›</button><span id="curatedIndex">01 / 04</span></div></div>
     <div class="curated-track" id="curatedTrack" aria-label="Featured procedure collection (swipe on phone or use arrow buttons)"></div>
   </section>
   <section id="procedures" class="catalogue section">
@@ -82,7 +82,7 @@
       <div class="catalogue-tools reveal"><div class="filters" role="group" aria-label="Filter procedures">
         <button class="selected" data-category="All" aria-pressed="true">All procedures</button><button data-category="Face" aria-pressed="false">Face</button><button data-category="Body" aria-pressed="false">Body</button><button data-category="Reconstructive" aria-pressed="false">Reconstructive</button><button data-category="Hair & skin" aria-pressed="false">Hair &amp; skin</button>
       </div><label class="search-box"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg><input id="procedureSearch" type="search" placeholder="Search procedures" aria-label="Search procedures"></label></div>
-      <div id="resultCount" class="results-count" aria-live="polite"></div>
+      <div class="catalogue-meta"><div id="resultCount" class="results-count" aria-live="polite"></div><p class="illustration-notice">AI-generated treatment illustrations; not patient results.</p></div>
       <div class="procedure-grid" id="procedureGrid"></div>
       <div class="center"><button class="button outline" id="catalogueBtn">View all procedures</button></div>
     </div>

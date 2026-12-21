@@ -1,6 +1,33 @@
 'use strict';
 /* Protected practice workspace. Content and contact requests are stored server-side. */
 const builtInMedia=[
+ ["catalogue-otoplasty.webp", "Otoplasty — AI illustration", "Procedure", "Face"],
+ ["catalogue-thread-lifts.webp", "Thread lifts — AI illustration", "Procedure", "Face"],
+ ["catalogue-body-sculpting.webp", "Body sculpting — AI illustration", "Procedure", "Body"],
+ ["catalogue-mommy-makeover.webp", "Mommy makeover — AI illustration", "Procedure", "Body"],
+ ["catalogue-breast-augmentation.webp", "Breast augmentation — AI illustration", "Procedure", "Body"],
+ ["catalogue-breast-reduction.webp", "Breast reduction — AI illustration", "Procedure", "Body"],
+ ["catalogue-mastopexy.webp", "Mastopexy (breast lift) — AI illustration", "Procedure", "Body"],
+ ["catalogue-post-cancer-breast-reconstruction.webp", "Post-cancer breast reconstruction — AI illustration", "Procedure", "Body"],
+ ["catalogue-gynecomastia.webp", "Gynecomastia — AI illustration", "Procedure", "Body"],
+ ["catalogue-male-body-contouring.webp", "Male body contouring — AI illustration", "Procedure", "Body"],
+ ["catalogue-jawline-definition.webp", "Jawline definition — AI illustration", "Procedure", "Body"],
+ ["catalogue-prp-therapy.webp", "PRP therapy — AI illustration", "Procedure", "Hair & skin"],
+ ["catalogue-beard-eyebrow-restoration.webp", "Beard & eyebrow restoration — AI illustration", "Procedure", "Hair & skin"],
+ ["catalogue-post-trauma-reconstruction.webp", "Post-trauma reconstruction — AI illustration", "Procedure", "Reconstructive"],
+ ["catalogue-limb-salvage.webp", "Limb salvage — AI illustration", "Procedure", "Reconstructive"],
+ ["catalogue-cleft-lip-palate.webp", "Cleft lip & palate — AI illustration", "Procedure", "Reconstructive"],
+ ["catalogue-keloid-management.webp", "Keloid management — AI illustration", "Procedure", "Reconstructive"],
+ ["catalogue-hand-trauma.webp", "Hand trauma — AI illustration", "Procedure", "Reconstructive"],
+ ["catalogue-tendon-nerve-repair.webp", "Tendon & nerve repair — AI illustration", "Procedure", "Reconstructive"],
+ ["catalogue-congenital-hand-anomalies.webp", "Congenital hand anomalies — AI illustration", "Procedure", "Reconstructive"],
+ ["catalogue-tumor-excision.webp", "Tumor excision — AI illustration", "Procedure", "Reconstructive"],
+ ["catalogue-skin-cancer-reconstruction.webp", "Skin cancer reconstruction — AI illustration", "Procedure", "Reconstructive"],
+ ["catalogue-complex-wounds.webp", "Complex wounds — AI illustration", "Procedure", "Reconstructive"],
+ ["catalogue-botox-fillers.webp", "Botox & fillers — AI illustration", "Procedure", "Hair & skin"],
+ ["catalogue-chemical-peels.webp", "Chemical peels — AI illustration", "Procedure", "Hair & skin"],
+ ["catalogue-skin-boosters.webp", "Skin boosters — AI illustration", "Procedure", "Hair & skin"],
+ ["catalogue-laser-resurfacing.webp", "Laser resurfacing — AI illustration", "Procedure", "Hair & skin"],
  ['approved-hairline-planning.webp','Real hairline planning (technique unconfirmed)','Clinical','Hair & skin'],
  ['approved-chest-planning.webp','Gynecomastia planning — source-labelled','Clinical','Body'],
  ['practice-congress.webp','Dr. Sharma at NZAPSCON 2026','Profile','Practice gallery'],
@@ -58,7 +85,7 @@ function mediaSlots(){return [
  {key:'section|practice-professional',label:'Professional photograph',group:'Practice gallery',fallback:'practice-professional.webp'},
  {key:'section|doctor',label:'Dr. Samik Sharma — portrait',group:'Doctor & branding',fallback:'practice-portrait.webp'},
  {key:'section|logo',label:'Website logo & favicon',group:'Doctor & branding',fallback:'ss-aesthetics-logo.svg'},
- ...BASE.flatMap(b=>[{key:'proc|'+b.id+'|image',label:getProcedure(b.id).title+' — card image',group:'Procedure pages',fallback:({'hair-transplant':'approved-hairline-planning.webp','gynecomastia':'approved-chest-planning.webp'})[b.id]||b.image,local:settings.edits[b.id]?.image},{key:'proc|'+b.id+'|hero',label:getProcedure(b.id).title+' — detail hero',group:'Procedure pages',fallback:({'hair-transplant':'approved-hairline-planning.webp','gynecomastia':'approved-chest-planning.webp'})[b.id]||b.hero||b.image,local:settings.edits[b.id]?.hero}])
+ ...BASE.flatMap(b=>[{key:'proc|'+b.id+'|image',label:getProcedure(b.id).title+' — card image',group:'Procedure pages',fallback:catalogueIllustration(b.id),local:undefined},{key:'proc|'+b.id+'|hero',label:getProcedure(b.id).title+' — detail hero',group:'Procedure pages',fallback:({'hair-transplant':'approved-hairline-planning.webp','gynecomastia':'approved-chest-planning.webp'})[b.id]||b.hero||b.image,local:settings.edits[b.id]?.hero}])
 ]}
 function activeSlotImage(s){return placement(s.key,s.local,s.fallback)}
 

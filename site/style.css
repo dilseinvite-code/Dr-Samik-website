@@ -970,3 +970,24 @@ body.admin-mode .floating-whatsapp,body:has(dialog[open]) .floating-whatsapp{dis
 
 /* Original practice photographs: preserve portrait and landscape composition. */
 .practice-original-more{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px;margin-top:22px}.practice-original-photo{margin:0;min-width:0;background:#f4e9ed}.practice-original-photo img{display:block;width:100%;height:clamp(220px,28vw,390px);object-fit:contain;background:#261a20}.practice-original-photo figcaption{padding:15px 18px;color:var(--ink);font-size:14px}.case-card .results-meta{gap:12px;flex-wrap:wrap}.case-card .results-mode{flex-shrink:0}.treatment-video-card .case-angle-note{padding:0 6px 8px}@media(max-width:760px){.practice-original-more{grid-template-columns:minmax(0,1fr);gap:14px}.practice-original-photo img{height:280px}}
+
+/* Illustrated procedure discovery: marketing visuals only, never comparison patients. */
+.catalogue-meta{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:17px}
+.catalogue-meta .results-count{margin:0}
+.illustration-notice,.curated-disclosure{font-size:11px;line-height:1.5;color:var(--muted)}
+.curated-disclosure{margin-top:12px}
+.procedure-card.has-catalogue-photo{display:flex;flex-direction:column}
+.procedure-card.has-catalogue-photo .card-image{height:auto;aspect-ratio:1.67}
+.procedure-card.has-catalogue-photo .card-image img{width:100%;height:100%;object-fit:cover}
+.procedure-card.has-catalogue-photo .card-copy{flex:1;display:flex;flex-direction:column;align-items:flex-start}
+.procedure-card.has-catalogue-photo .text-link{margin-top:auto;padding-top:10px}
+.curated-card img{width:100%;height:100%;object-fit:cover}
+.curated-card:after{background:linear-gradient(0deg,rgba(19,7,13,.91),rgba(19,7,13,.48) 44%,transparent 76%)}
+.curated-card>div{z-index:1}
+.curated-card .curated-link{color:#fff9f5}
+.cinematic-hero .index-row{position:relative;isolation:isolate;overflow:hidden;background:#f3e8eb!important}
+.cinematic-hero .index-row:before{content:"";position:absolute;inset:0;z-index:-1;background-image:linear-gradient(90deg,#f3e8eb 5%,#f3e8ebd9 39%,#f3e8eb12 100%),var(--specialty-image);background-size:auto,cover;background-position:center,center;transition:filter .3s}
+.cinematic-hero .index-row.chosen{background:var(--wine)!important}
+.cinematic-hero .index-row.chosen:before{background-image:linear-gradient(90deg,#711b3b 5%,#711b3bd9 45%,#711b3b60 100%),var(--specialty-image)}
+.cinematic-hero .index-row:hover:before{filter:brightness(.95)}
+@media(max-width:760px){.catalogue-meta{align-items:flex-start;flex-wrap:wrap;gap:4px}.illustration-notice{font-size:10px}.curated-disclosure{margin-top:0;flex-basis:100%}.procedure-card.has-catalogue-photo .card-image{aspect-ratio:1.45}.procedure-card.has-catalogue-photo .card-copy h3{overflow-wrap:anywhere}.cinematic-hero .index-row:before{background-position:center,center right}}
