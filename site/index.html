@@ -61,7 +61,7 @@
         <button class="index-row" data-feature="3" aria-pressed="false"><span>Hair &amp; skin</span><small>04</small></button>
       </div>
       <div class="index-feature" aria-live="polite">
-      <a href="/procedures/rhinoplasty" class="hero-inset" id="insetLink" aria-label="Explore featured procedure">
+      <a href="/procedures/rhinoplasty" class="hero-inset" hidden id="insetLink" aria-label="Explore featured procedure">
         <img id="insetPhoto" src="assets/clinical-rhinoplasty.webp" alt="Illustrative nasal profile examination for rhinoplasty">
         <div class="inset-label"><small>FEATURED PROCEDURE</small><strong id="insetTitle">Rhinoplasty</strong></div>
       </a>
@@ -110,12 +110,12 @@
           <span class="practice-tile-content"><span><small>BEYOND THE CLINIC</small><strong>Learning &amp; sharing expertise</strong></span><span class="practice-play" aria-hidden="true">↗</span></span>
         </a>
       </div>
-      <p class="practice-caption">From the practice's own photography and footage. Patient identities and surgical sites are not shown.</p>
+      <div id="approvedTreatmentClips" hidden></div><p class="practice-caption">From the practice's own photography and footage. Patient identities and surgical sites are not shown.</p>
     </div>
   </section>
   <section id="journey" class="journey section">
     <div class="content-width journey-layout">
-      <div class="journey-visual reveal" id="journeyVisual"><div class="journey-photo-frame"><img id="journeyPhoto" src="assets/clinical-consultation.webp" alt="Illustrative clinician and patient discussing an anatomical model"></div><div class="journey-marker" id="journeyMarker">01</div><p class="eyebrow visual-caption">INDIVIDUALISED CARE</p></div>
+      <div class="journey-visual reveal" id="journeyVisual"><div class="journey-photo-frame"><img id="journeyPhoto" hidden alt=""></div><div class="journey-marker" id="journeyMarker">01</div><p class="eyebrow visual-caption">INDIVIDUALISED CARE</p></div>
       <div class="journey-copy reveal"><p class="eyebrow">YOUR SURGICAL JOURNEY</p><h2>Every decision<br><em>begins with you.</em></h2><p class="body-copy">Understand your choices from the first consultation through a carefully planned recovery.</p><div class="journey-list" role="group" aria-label="Stages of the patient journey">
         <button class="journey-step chosen" data-step="0" aria-pressed="true"><span>01</span><strong>Consultation</strong><small>+</small></button>
         <button class="journey-step" data-step="1" aria-pressed="false"><span>02</span><strong>Individual planning</strong><small>+</small></button>

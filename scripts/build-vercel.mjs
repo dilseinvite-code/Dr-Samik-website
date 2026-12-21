@@ -27,13 +27,13 @@ for(const p of procedures){
  const url=origin+'/procedures/'+p.id;
  const title=esc(p.title+' | Dr. Samik Sharma, Mohali');
  const desc=esc(p.description);
- const hero='<section class="detail-hero"><div class="copy"><div class="breadcrumb"><a href="/#procedures">Procedures</a> / '+esc(p.group)+' / '+esc(p.title)+'</div><span class="eyebrow">INDIVIDUALISED SURGICAL CARE</span><h1>'+esc(p.title)+'</h1><h2>'+esc(p.subtitle)+'</h2><p class="body-copy">'+esc(p.description)+'</p><button class="button primary" data-book>Discuss your options</button><p class="source">Consultation with Dr. Samik Sharma · Mohali</p></div><img src="/assets/'+esc(p.hero||p.image)+'" alt="'+esc(p.generalImage?'Illustrative care and consultation imagery':'Illustrative '+p.title+' imagery')+'"></section>';
+ const hero='<section class="detail-hero detail-hero-text"><div class="copy"><div class="breadcrumb"><a href="/#procedures">Procedures</a> / '+esc(p.group)+' / '+esc(p.title)+'</div><span class="eyebrow">INDIVIDUALISED SURGICAL CARE</span><h1>'+esc(p.title)+'</h1><h2>'+esc(p.subtitle)+'</h2><p class="body-copy">'+esc(p.description)+'</p><button class="button primary" data-book>Discuss your options</button><p class="source">Consultation with Dr. Samik Sharma · Mohali</p></div></section>';
  const doc=html.replace(/<title>[^<]+<\/title>/,'<title>'+title+'</title>')
  .replace(/(<meta name="description" content=")[^"]*"/,'$1'+desc+'"')
  .replace(/(<meta property="og:title" content=")[^"]*"/,'$1'+title+'"')
  .replace(/(<meta property="og:description" content=")[^"]*"/,'$1'+desc+'"')
  .replace(/(<meta property="og:url" content=")[^"]*"/,'$1'+url+'"')
- .replace(/(<meta property="og:image" content=")[^"]*"/,'$1'+origin+'/assets/'+esc(p.image)+'"')
+ .replace(/(<meta property="og:image" content=")[^"]*"/,'$1'+origin+'/assets/doctor.webp'+'"')
  .replace(/(<link rel="canonical" href=")[^"]*"/,'$1'+url+'"')
  .replace('<main id="homeView">','<main id="homeView" hidden>')
  .replace('<main id="detailView" hidden></main>','<main id="detailView">'+hero+'</main>');

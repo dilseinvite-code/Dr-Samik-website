@@ -35,26 +35,44 @@
   home.querySelector('[data-more-cases]')?.addEventListener('click',()=>{visibleCount+=6;renderHome()});
   wireComparisons(home);
  }
- const genericClips=[
-  {title:'Inside the operating theatre',src:'assets/practice-team.mp4',poster:'assets/practice-team.webp'},
-  {title:'A closer look at the surgical team',src:'assets/practice-surgeon.mp4',poster:'assets/practice-surgeon.webp'}
- ];
+ const approvedClips=()=> (siteMedia.clips||[]).filter(c=>publicCase(c)&&c.procedure&&getProcedure(c.procedure));
+ function videoCard(c,link=false){
+  const url='/api/media?op=clip-asset&file='+encodeURIComponent(c.file);
+  return '<article class="treatment-video-card"><div class="treatment-video-frame"><video controls playsinline preload="none" src="'+esc(url)+'" aria-label="'+esc(c.title)+'"></video></div><h4>'+esc(c.title)+'</h4>'+(link?'<a class="case-link" href="/procedures/'+esc(c.procedure)+'">'+esc(getProcedure(c.procedure).title)+' ↗</a>':'')+'</article>';
+ }
+ function wireVideos(root){
+  root.querySelectorAll('video').forEach(video=>video.addEventListener('play',()=>document.querySelectorAll('.treatment-video-card video').forEach(other=>{if(other!==video)other.pause()})));
+ }
+ function renderHomeClips(){
+  const root=document.getElementById('approvedTreatmentClips');if(!root)return;
+  const clips=approvedClips();root.hidden=!clips.length;
+  root.innerHTML=clips.length?'<div class="treatment-subhead"><h3>Treatment videos</h3></div><div class="treatment-video-grid">'+clips.map(c=>videoCard(c,true)).join('')+'</div>':'';
+  wireVideos(root);
+ }
  function renderDetailMedia(resultsOnly=false){
-  const root=document.querySelector('[data-treatment]'), videos=document.getElementById('treatmentVideos'),results=document.getElementById('treatmentResults');
+  const root=document.querySelector('[data-treatment]'),videos=document.getElementById('treatmentVideos'),results=document.getElementById('treatmentResults');
   if(!root||!videos||!results)return;
   const procedure=root.dataset.treatment,p=getProcedure(procedure);if(!p)return;
-  const clips=(siteMedia.clips||[]).filter(c=>publicCase(c)&&c.procedure===procedure);
-  const cards=clips.length?clips.map(c=>({title:c.title,src:'/api/media?op=clip-asset&file='+encodeURIComponent(c.file)})):genericClips;
-  // Do not imply general operating theatre footage shows the named treatment.
-  if(resultsOnly!==true)videos.innerHTML='<div class="treatment-subhead"><h3>'+(clips.length?'Treatment videos':'Inside the practice')+'</h3><p>'+(clips.length?'Approved videos for '+esc(p.title)+'.':'Real practice footage, not a recording of this specific treatment.')+'</p></div><div class="treatment-video-grid">'+cards.map((c,i)=>'<article class="treatment-video-card"><div class="treatment-video-frame"><video controls playsinline preload="none" '+(c.poster?'poster="'+esc(c.poster)+'" ':'')+'src="'+esc(c.src)+'" aria-label="'+esc(c.title)+'"></video></div><h4>'+esc(c.title)+'</h4></article>').join('')+'</div>';
+  const clips=approvedClips().filter(c=>c.procedure===procedure);
   const cases=(siteMedia.cases||[]).filter(c=>publicCase(c)&&c.procedure===procedure);
   const related=procedure==='rhinoplasty'?(siteMedia.cases||[]).filter(c=>publicCase(c)&&!c.procedure&&c.area==='nose'):[];
-  results.innerHTML='<div class="treatment-subhead"><h3>Before &amp; after</h3><p>Selected patient photographs shared with permission.</p></div>'+(cases.length?'<div class="case-grid">'+cases.map(c=>comparison(c,'detail:'+c.id)).join('')+'</div>':'')+(related.length?'<div class="treatment-subhead related-case-head"><h3>Related nasal-area comparisons</h3><p>These photographs depict the nasal area. The specific operation has not been confirmed, so they are not presented as rhinoplasty outcomes.</p></div><div class="case-grid">'+related.map(c=>comparison(c,'detail:'+c.id)).join('')+'</div>':'')+(cases.length||related.length?note:'<div class="treatment-results-empty"><p>There are no published, verified comparisons for this treatment yet. Ask the practice to discuss relevant examples during your consultation.</p><button class="button outline" data-book>Book consultation</button></div>');
+  const hasMedia=!!(clips.length||cases.length||related.length);
+  root.classList.toggle('treatment-media-compact',!hasMedia);
+  const heading=root.querySelector('.treatment-media-head');
+  if(heading)heading.innerHTML=hasMedia?'<div><span class="eyebrow">PRACTICE MEDIA</span><h2 id="treatmentMediaTitle">See the <em>real practice.</em></h2></div><p>Approved media related to this treatment.</p>':'<div><span class="eyebrow">PATIENT RESULTS</span><h2 id="treatmentMediaTitle">Explore our <em>case gallery.</em></h2></div><p>Discuss relevant case examples with the practice during your consultation.</p>';
+  const jump=document.querySelector('[data-jump-media]');
+  if(jump)jump.innerHTML=(hasMedia?'Videos &amp; results':'Patient gallery')+' <span aria-hidden="true">↓</span>';
+  if(resultsOnly!==true){
+   videos.hidden=!clips.length;
+   videos.innerHTML=clips.length?'<div class="treatment-subhead"><h3>Treatment videos</h3></div><div class="treatment-video-grid">'+clips.map(c=>videoCard(c)).join('')+'</div>':'';
+   wireVideos(videos);
+  }
+  results.hidden=hasMedia&&!cases.length&&!related.length;
+  results.innerHTML=(cases.length?'<div class="treatment-subhead"><h3>Before &amp; after</h3><p>Selected patient photographs shared with permission.</p></div><div class="case-grid">'+cases.map(c=>comparison(c,'detail:'+c.id)).join('')+'</div>':'')+(related.length?'<div class="treatment-subhead related-case-head"><h3>Related nasal-area comparisons</h3><p>These photographs depict the nasal area. The specific operation has not been confirmed, so they are not presented as rhinoplasty outcomes.</p></div><div class="case-grid">'+related.map(c=>comparison(c,'detail:'+c.id)).join('')+'</div>':'')+(cases.length||related.length?note:'')+(!hasMedia?'<a class="button outline" href="/#results">View patient result gallery ↗</a>':'');
   wireComparisons(results);
-  if(resultsOnly!==true)videos.querySelectorAll('video').forEach(video=>video.addEventListener('play',()=>videos.querySelectorAll('video').forEach(other=>{if(other!==video)other.pause()})));
  }
- document.addEventListener('practice-media-ready',()=>{renderHome();renderDetailMedia()});
+ document.addEventListener('practice-media-ready',()=>{renderHome();renderHomeClips();renderDetailMedia()});
  document.addEventListener('practice-detail-ready',renderDetailMedia);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)document.querySelectorAll('.treatment-video-card video').forEach(video=>video.pause())});
- renderHome();renderDetailMedia();
+ renderHome();renderHomeClips();renderDetailMedia();
 })();

@@ -446,7 +446,9 @@ assert.equal((await post(media,'/api/media?op=clips',{action:'remove',id:savedCl
 const resultJS=await readFile('site/results.js','utf8');
 assert.match(resultJS,/c\.procedure===procedure/);
 assert.match(resultJS,/case-grid/);
-assert.match(resultJS,/not a recording of this specific treatment/);
+assert.doesNotMatch(resultJS,/genericClips/);
+assert.match(resultJS,/approvedTreatmentClips/);
+assert.doesNotMatch(await readFile("site/style.css","utf8"),/(?:^|[}])header\s*\{/m);
 assert.match(app,/practice-detail-ready/);
 assert.match(app,/id="treatmentVideos"/);
 assert.match(app,/id="treatmentResults"/);
