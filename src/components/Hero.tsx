@@ -245,7 +245,7 @@ export const Hero: React.FC<HeroProps> = ({ onOpenBooking, heroData }) => {
                 exit={prefersReducedMotion ? undefined : { opacity: 0, y: -13 }}
                 transition={{ duration: prefersReducedMotion ? 0 : 0.55, ease: 'easeOut' }}
               >
-                <h1 className="max-w-[760px] font-serif text-[clamp(3rem,12.5vw,4.8rem)] font-normal leading-[1.02] tracking-[-0.045em] text-[#FCF7F1] sm:text-[clamp(4.2rem,7vw,6.5rem)] lg:text-[clamp(4.6rem,6.4vw,7.25rem)] break-words">
+                <h1 className="max-w-[760px] font-serif text-[clamp(2.3rem,10vw,4.8rem)] font-normal leading-[1.02] tracking-[-0.045em] text-[#FCF7F1] sm:text-[clamp(4.2rem,7vw,6.5rem)] lg:text-[clamp(4.6rem,6.4vw,7.25rem)] break-words">
                   <span className="block">{slide.heading}</span>
                   <span className="mt-1 block font-serif italic font-normal text-[#E4C4A4]">{slide.accent}</span>
                 </h1>

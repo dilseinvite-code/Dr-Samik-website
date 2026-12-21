@@ -31,7 +31,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenBooking }) => {
       if (event.key === 'Escape') setMobileMenuOpen(false);
     };
     const onResize = () => {
-      if (window.innerWidth >= 1024) setMobileMenuOpen(false);
+      if (window.innerWidth >= 1280) setMobileMenuOpen(false);
     };
     document.addEventListener('keydown', onKeyDown);
     window.addEventListener('resize', onResize);
@@ -105,7 +105,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenBooking }) => {
             </Link>
 
             {/* Middle: Desktop Navigation Links with Smooth Underline */}
-            <nav className="hidden lg:flex items-center gap-8 xl:gap-9 text-[13px] font-sans font-medium tracking-[0.025em] text-[#AFA89F]">
+            <nav className="hidden xl:flex items-center gap-6 2xl:gap-8 text-[13px] font-sans font-medium tracking-[0.025em] text-[#AFA89F]">
               {navLinks.map((link) => {
                 const isAnchor = link.href.includes('#');
                 const isActive = link.href === location.pathname;
@@ -159,7 +159,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenBooking }) => {
               <button
                 onClick={() => onOpenBooking()}
                 type="button"
-                className="hidden lg:inline-flex items-center gap-2.5 px-5 sm:px-6 py-2.5 text-xs font-sans tracking-[0.14em] uppercase font-semibold text-[#F6F0E9] border border-[#C9A47F] hover:bg-[#C9A47F] hover:text-[#0B0B0B] hover:shadow-[0_0_20px_rgba(201,164,127,0.25)] transition-all duration-300 rounded-none cursor-pointer"
+                className="hidden xl:inline-flex items-center gap-2.5 px-5 sm:px-6 py-2.5 text-xs font-sans tracking-[0.14em] uppercase font-semibold text-[#F6F0E9] border border-[#C9A47F] hover:bg-[#C9A47F] hover:text-[#0B0B0B] hover:shadow-[0_0_20px_rgba(201,164,127,0.25)] transition-all duration-300 rounded-none cursor-pointer"
               >
                 <span>Book Consultation</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -170,7 +170,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenBooking }) => {
                 ref={menuTriggerRef}
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 type="button"
-                className="lg:hidden w-11 h-11 inline-flex items-center justify-center text-[#F6F0E9] hover:text-[#C9A47F] border border-[#C9A47F]/30 hover:border-[#C9A47F] transition-colors focus:outline-none"
+                className="xl:hidden w-11 h-11 inline-flex items-center justify-center text-[#F6F0E9] hover:text-[#C9A47F] border border-[#C9A47F]/30 hover:border-[#C9A47F] transition-colors focus:outline-none"
                 aria-label={mobileMenuOpen ? 'Close Menu' : 'Open Menu'}
                 aria-expanded={mobileMenuOpen}
                 aria-controls="mobile-site-navigation"
@@ -190,7 +190,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenBooking }) => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
-            className="fixed inset-0 z-50 lg:hidden bg-black/85 backdrop-blur-md"
+            className="fixed inset-0 z-50 xl:hidden bg-black/85 backdrop-blur-md"
             onClick={() => setMobileMenuOpen(false)}
           >
             <motion.div

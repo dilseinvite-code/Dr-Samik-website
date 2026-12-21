@@ -94,10 +94,10 @@ export const BlogPage: React.FC<BlogPageProps> = ({ onOpenBooking }) => {
       </section>
 
       {/* Filter and Search Bar */}
-      <section className="py-8 border-b border-white/5 bg-[#12100F] sticky top-20 z-20 backdrop-blur-md bg-opacity-90">
+      <section className="py-5 md:py-8 border-b border-white/5 bg-[#12100F] md:sticky md:top-20 z-20 backdrop-blur-md bg-opacity-90">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
           {/* Category Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-2 md:pb-0">
+          <div className="flex min-w-0 max-w-full items-center gap-2 overflow-x-auto pb-2 md:pb-0">
             {categories.map((cat) => (
               <button
                 key={cat.id}
