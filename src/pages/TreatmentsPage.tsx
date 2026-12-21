@@ -156,12 +156,12 @@ export const TreatmentsPage: React.FC<TreatmentsPageProps> = ({ onOpenBooking })
       </section>
 
       {/* 2. Interactive Category Filter & Verification Notice */}
-      <section className="py-12 bg-[#12100F] border-b border-[#C9A47F]/15 sticky top-[73px] z-30 backdrop-blur-md bg-[#12100F]/90">
+      <section className="py-6 md:py-12 bg-[#12100F] border-b border-[#C9A47F]/15 md:sticky md:top-[73px] z-30 backdrop-blur-md bg-[#12100F]/90">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             
             {/* Category Segmented Tabs */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-2 md:pb-0 scrollbar-none">
+            <div className="flex min-w-0 max-w-full items-center gap-2 overflow-x-auto pb-2 md:pb-0 scrollbar-none">
               {categories.map((cat) => (
                 <button
                   key={cat.id}

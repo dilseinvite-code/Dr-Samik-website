@@ -1204,8 +1204,8 @@ export const HomepageManagerPage: React.FC = () => {
                 previewMode === 'desktop'
                   ? 'w-full'
                   : previewMode === 'tablet'
-                  ? 'w-[768px] border-x border-[#C9A47F]/40 shadow-2xl bg-[#0B0B0B]'
-                  : 'w-[390px] border-x border-[#C9A47F]/40 shadow-2xl bg-[#0B0B0B]'
+                  ? 'w-[768px] max-w-full border-x border-[#C9A47F]/40 shadow-2xl bg-[#0B0B0B]'
+                  : 'w-[390px] max-w-full border-x border-[#C9A47F]/40 shadow-2xl bg-[#0B0B0B]'
               }`}
             >
               {/* Uses real existing homepage components with live draft state */}

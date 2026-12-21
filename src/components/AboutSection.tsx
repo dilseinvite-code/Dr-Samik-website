@@ -89,7 +89,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onOpenBooking, data 
               </p>
             </div>
 
-            <h2 id="about-heading" className="mt-5 max-w-[710px] font-serif text-[clamp(2.9rem,8.5vw,4.8rem)] font-normal leading-[1.04] tracking-[-0.045em] text-[#FBF7F2]">
+            <h2 id="about-heading" className="mt-5 max-w-[710px] font-serif text-[clamp(2.25rem,8.5vw,4.8rem)] font-normal leading-[1.04] tracking-[-0.045em] text-[#FBF7F2]">
               {data?.doctorName || CLINIC_INFO.doctor}
             </h2>
 
