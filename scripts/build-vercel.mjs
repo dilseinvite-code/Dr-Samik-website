@@ -9,6 +9,9 @@ const js=await readFile('site/app.js','utf8');
 const raw=js.match(/const procedures=(\[[\s\S]*?\]);\n\nconst BASE=/)?.[1];
 if(!raw)throw Error('Could not find procedure data');
 const procedures=runInNewContext('('+raw+')',Object.create(null),{timeout:1000});
+const illustrations=JSON.parse(js.match(/const CATALOGUE_ILLUSTRATIONS=Object\.freeze\((\{[^\n]+\})\);/)[1]);
+for(const p of procedures)await access(target+'/assets/'+illustrations[p.id]);
+
 const {PROCEDURE_CATEGORY}=await import('../deployment/procedure-catalog.mjs');
 if(procedures.length!==Object.keys(PROCEDURE_CATEGORY).length||procedures.some(p=>p.category!==PROCEDURE_CATEGORY[p.id])||new Set(procedures.map(p=>p.group)).size!==10)throw Error('Unexpected procedure catalogue or media category');
 const origin=new URL(process.env.SITE_ORIGIN||'https://'+(process.env.VERCEL_PROJECT_PRODUCTION_URL||'dr-samik-website.vercel.app')).origin;
@@ -27,7 +30,7 @@ for(const p of procedures){
  const url=origin+'/procedures/'+p.id;
  const title=esc(p.title+' | Dr. Samik Sharma, Mohali');
  const desc=esc(p.description);
- const hero='<section class="detail-hero detail-hero-text"><div class="copy"><div class="breadcrumb"><a href="/#procedures">Procedures</a> / '+esc(p.group)+' / '+esc(p.title)+'</div><span class="eyebrow">INDIVIDUALISED SURGICAL CARE</span><h1>'+esc(p.title)+'</h1><h2>'+esc(p.subtitle)+'</h2><p class="body-copy">'+esc(p.description)+'</p><button class="button primary" data-book>Discuss your options</button><p class="source">Consultation with Dr. Samik Sharma · Mohali</p></div></section>';
+ const hero='<section class="detail-hero"><div class="copy"><div class="breadcrumb"><a href="/#procedures">Procedures</a> / '+esc(p.group)+' / '+esc(p.title)+'</div><span class="eyebrow">INDIVIDUALISED SURGICAL CARE</span><h1>'+esc(p.title)+'</h1><h2>'+esc(p.subtitle)+'</h2><p class="body-copy">'+esc(p.description)+'</p><button class="button primary" data-book>Discuss your options</button><p class="source">Consultation with Dr. Samik Sharma · Mohali</p></div><figure class="detail-hero-visual"><img src="/assets/'+esc(illustrations[p.id])+'" alt="AI-generated illustration of '+esc(p.title)+' consultation or treatment planning" fetchpriority="high" decoding="async"><figcaption>AI-generated treatment illustration · Not a patient result</figcaption></figure></section>';
  const doc=html.replace(/<title>[^<]+<\/title>/,'<title>'+title+'</title>')
  .replace(/(<meta name="description" content=")[^"]*"/,'$1'+desc+'"')
  .replace(/(<meta property="og:title" content=")[^"]*"/,'$1'+title+'"')

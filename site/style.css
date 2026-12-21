@@ -995,3 +995,27 @@ body.admin-mode .floating-whatsapp,body:has(dialog[open]) .floating-whatsapp{dis
 .cinematic-hero .index-row.chosen:before{background-image:linear-gradient(90deg,#711b3b 5%,#711b3bd9 45%,#711b3b60 100%),var(--specialty-image)}
 .cinematic-hero .index-row:hover:before{filter:brightness(.95)}
 @media(max-width:760px){.catalogue-meta{align-items:flex-start;flex-wrap:wrap;gap:4px}.illustration-notice{font-size:10px}.curated-disclosure{margin-top:0;flex-basis:100%}.procedure-card.has-catalogue-photo .card-image{aspect-ratio:1.45}.procedure-card.has-catalogue-photo .card-copy h3{overflow-wrap:anywhere}.cinematic-hero .index-row:before{background-position:center,center right}}
+
+
+/* Treatment pages use the matching artwork immediately, including before hydration. */
+.detail-hero{grid-template-columns:minmax(0,45fr) minmax(0,55fr);min-height:clamp(540px,38vw,660px)}
+.detail-hero .copy{padding:clamp(38px,5vw,82px) clamp(24px,4vw,76px) clamp(38px,5vw,82px) max(5.3vw,24px)}
+.detail-hero-visual{position:relative;min-width:0;min-height:100%;margin:0;overflow:hidden;background:#e9dadd}
+.detail-hero .detail-hero-visual img{position:absolute;inset:0;width:100%;height:100%;min-height:0;max-height:none;object-fit:cover;object-position:center}
+.detail-hero-visual figcaption{position:absolute;right:16px;bottom:16px;max-width:calc(100% - 32px);padding:8px 12px;background:#fffaf3ed;color:#4a2936;font-size:11px;line-height:1.4}
+.related-grid .related-photo-link{display:flex;flex-direction:column;align-items:stretch;background:var(--porcelain);min-width:0}
+.related-photo{position:relative;overflow:hidden;aspect-ratio:16/10;background:#efe3e6}
+.related-grid .related-photo img{display:block;width:100%;height:100%;min-height:0;object-fit:cover}
+.related-photo small{position:absolute;bottom:8px;right:8px;background:#fffaf3e8;color:#4a2936;padding:5px 8px;font-size:10px;line-height:1.25}
+.related-grid .related-photo-link>span{display:flex;justify-content:space-between;gap:12px;align-items:center;flex:1;min-height:66px;padding:18px;font-size:clamp(21px,2vw,30px)}
+.related-grid .related-photo-link b{font:400 17px/1 sans-serif;flex-shrink:0}
+@media(prefers-reduced-motion:no-preference){.detail-hero.motion-intro .detail-hero-visual img{animation:editorialWipe 1.1s var(--motion-ease) both}}
+@media(max-width:760px){
+ .detail-hero{grid-template-columns:minmax(0,1fr);min-height:0}
+ .detail-hero .copy{padding:27px var(--mobile-gutter) 29px}
+ .detail-hero-visual{min-height:0;aspect-ratio:4/3;max-height:390px}
+ .detail-hero-visual figcaption{bottom:10px;right:10px;font-size:10px}
+ .related-grid .related-photo-link{display:grid;grid-template-columns:37% minmax(0,1fr);align-items:center}
+ .related-photo{height:100%;min-height:110px;aspect-ratio:auto}
+ .related-grid .related-photo-link>span{font-size:22px;padding:12px}
+}

@@ -85,7 +85,7 @@ function mediaSlots(){return [
  {key:'section|practice-professional',label:'Professional photograph',group:'Practice gallery',fallback:'practice-professional.webp'},
  {key:'section|doctor',label:'Dr. Samik Sharma — portrait',group:'Doctor & branding',fallback:'practice-portrait.webp'},
  {key:'section|logo',label:'Website logo & favicon',group:'Doctor & branding',fallback:'ss-aesthetics-logo.svg'},
- ...BASE.flatMap(b=>[{key:'proc|'+b.id+'|image',label:getProcedure(b.id).title+' — card image',group:'Procedure pages',fallback:catalogueIllustration(b.id),local:undefined},{key:'proc|'+b.id+'|hero',label:getProcedure(b.id).title+' — detail hero',group:'Procedure pages',fallback:({'hair-transplant':'approved-hairline-planning.webp','gynecomastia':'approved-chest-planning.webp'})[b.id]||b.hero||b.image,local:settings.edits[b.id]?.hero}])
+ ...BASE.flatMap(b=>[{key:'proc|'+b.id+'|image',label:getProcedure(b.id).title+' — card image',group:'Procedure pages',fallback:catalogueIllustration(b.id),local:undefined},{key:'proc|'+b.id+'|hero',label:getProcedure(b.id).title+' — detail hero',group:'Procedure pages',fallback:placement('proc|'+b.id+'|image',undefined,catalogueIllustration(b.id)),local:undefined}])
 ]}
 function activeSlotImage(s){return placement(s.key,s.local,s.fallback)}
 

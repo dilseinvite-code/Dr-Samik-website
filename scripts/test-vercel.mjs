@@ -536,9 +536,20 @@ for(const p of posterRows){
  assert.equal(bytes.subarray(0,4).toString(),'RIFF');
  assert.ok(bytes.length<400_000);
  assert.ok(bytes.equals(await readFile('vercel-public/assets/'+asset)));
+ const doc=await readFile('vercel-public/procedures/'+p.id+'.html','utf8');
+ assert.ok(doc.includes('<figure class="detail-hero-visual"><img src="/assets/'+asset+'"'));
+ assert.ok(doc.includes('AI-generated treatment illustration · Not a patient result'));
+ assert.doesNotMatch(doc,/<section class="detail-hero detail-hero-text">/);
 }
 assert.equal((await json('POST','/api/media/placements',{placements:{'proc|otoplasty|image':illustrationMap.otoplasty}},cookie)).status,200);
 assert.match(app,/cataloguePhoto\(p,photosUsed\)/);
 assert.match(app,/cataloguePhoto\(p,used\)/);
 assert.match(html,/AI-generated treatment illustrations; not patient results/);
 console.log('Passed 38 unique local illustrated catalogue cards and admin image assignment.');
+
+assert.match(app,/heroPhoto=detailHeroPhoto\(p\)/);
+assert.match(app,/detailHeroVisual\(p,heroPhoto\)/);
+assert.match(app,/relatedProcedureCard\(q,relatedUsed\)/);
+assert.match(app,/class="related-photo-link"/);
+assert.match(app,/function detailHeroPhoto\(p\)[\s\S]*?catalogueIllustration\(p.id\)/);
+console.log('Passed all 38 illustrated detail heroes before hydration, distinct related procedure image cards and admin placement fallback.');
