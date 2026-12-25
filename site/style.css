@@ -1088,4 +1088,3 @@ body.admin-mode .floating-whatsapp,body:has(dialog[open]) .floating-whatsapp{dis
 
 #paidBookingFields select{display:block;width:100%;padding:12px;border:1px solid #cdbbc2;border-radius:7px;background:white;color:#20191c;font-size:16px}.booking-fee{margin:10px 0;color:var(--wine);font-size:15px}
 
-.booking-resume{margin-top:14px;border:1px solid #ddd0d5;border-radius:10px;padding:12px;background:#fbf7f9}.booking-resume summary{cursor:pointer;font-weight:600;color:var(--wine);font-size:14px}.booking-resume input{display:block;width:100%;padding:10px 12px;border:1px solid #cdbbc2;border-radius:7px;background:#fff;color:#20191c;font-size:16px}.booking-resume button{width:100%;margin-top:12px}

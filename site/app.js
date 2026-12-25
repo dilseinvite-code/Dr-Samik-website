@@ -318,7 +318,7 @@ function updateBookingFee(){
  if(paymentReady&&!bookingBusy)$('#bookingSubmit').textContent=label?'Pay '+label+' & Request Appointment':'Pay & Request Appointment';
 }
 $('#bookingCategory').addEventListener('change',updateBookingFee);
-const paymentConfigPromise=fetch('/api/payments?op=config',{cache:'no-store',signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw new Error('Payment configuration unavailable');return r.json()}).then(c=>{paymentReady=Boolean(c?.enabled);paymentFees=c.fees||{};paymentTestMode=c.mode==='test';const box=$('#paidBookingFields');if(box)box.hidden=!paymentReady;const type=$('#bookingType');if(type)type.required=paymentReady;$('#bookingCategory').required=paymentReady;$('#bookingResumePanel').hidden=!paymentReady;syncBookingMode();}).catch(()=>{paymentConfigError=true});
+const paymentConfigPromise=fetch('/api/payments?op=config',{cache:'no-store',signal:AbortSignal.timeout(12000)}).then(r=>{if(!r.ok)throw new Error('Payment configuration unavailable');return r.json()}).then(c=>{paymentReady=Boolean(c?.enabled);paymentFees=c.fees||{};paymentTestMode=c.mode==='test';const box=$('#paidBookingFields');if(box)box.hidden=!paymentReady;const type=$('#bookingType');if(type)type.required=paymentReady;$('#bookingCategory').required=paymentReady;syncBookingMode();}).catch(()=>{paymentConfigError=true});
 function syncBookingMode(){
  bookingMode=settings.acceptRequests!==false;
  if(!bookingBusy){$('#bookingSubmit').textContent=paymentReady?'Pay & Request Appointment':'Book Appointment';$('#bookingSubmit').disabled=!bookingMode;if(paymentReady)updateBookingFee();}
@@ -328,7 +328,7 @@ function syncBookingMode(){
 }
 function bookingToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
 function resetBooking(){
- bookingForm.reset();bookingName.setCustomValidity('');bookingPhone.setCustomValidity('');$('#bookingConcern').setCustomValidity('');$('#bookingDate').min=bookingToday();bookingMessage.textContent='';bookingMessage.hidden=true;bookingMessage.classList.remove('booking-error');$('#bookingSubmit').hidden=false;$('#bookingResumePanel').hidden=!paymentReady;$('#bookingResumePanel').open=false;try{const saved=sessionStorage.getItem('samik-payment-reference');if(saved){$('#bookingResumeRef').value=saved;$('#bookingResumePanel').open=true}}catch{}syncBookingMode();
+ bookingForm.reset();bookingName.setCustomValidity('');bookingPhone.setCustomValidity('');$('#bookingConcern').setCustomValidity('');$('#bookingDate').min=bookingToday();bookingMessage.textContent='';bookingMessage.hidden=true;bookingMessage.classList.remove('booking-error');$('#bookingSubmit').hidden=false;syncBookingMode();
 }
 function openBooking(auto=false){
  if(!siteReady||dialog.open||bookingBusy||routeView==='admin')return;
@@ -396,56 +396,67 @@ async function paymentRequest(op,payload){
  }
  return data;
 }
-async function submitPaidBooking(resume=false){
- const button=$('#bookingSubmit'),resumeButton=$('#bookingResumeSubmit'),requestId=resume?$('#bookingResumeRef').value.trim():crypto.randomUUID();
- const resumePhone=$('#bookingResumePhone').value.trim();
- if(resume&&(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(requestId)||!/^\+?[0-9 ()-]+$/.test(resumePhone)||resumePhone.replace(/\D/g,'').length<7||resumePhone.replace(/\D/g,'').length>15)){
-  bookingMessage.textContent='Enter the original booking reference and phone number.';bookingMessage.classList.add('booking-error');bookingMessage.hidden=false;return;
- }
- bookingBusy=true;button.disabled=true;resumeButton.disabled=true;button.textContent='Preparing secure payment…';resumeButton.textContent='Checking payment…';bookingMessage.hidden=true;
- let orderRequested=false,orderReady=false,settled=false,verifying=false,failed=false,rememberReference=true;
+async function submitPaidBooking(){
+ const button=$('#bookingSubmit'),requestId=crypto.randomUUID(),phone=bookingPhone.value.trim();
+ bookingBusy=true;button.disabled=true;button.textContent='Preparing secure payment…';bookingMessage.hidden=true;
+ let orderRequested=false,orderReady=false,settled=false,verifying=false,closing=false,failed=false;
  const show=(text,error=false)=>{bookingMessage.textContent=text;bookingMessage.classList.toggle('booking-error',error);bookingMessage.hidden=false};
+ const savedRef=()=>{try{return sessionStorage.getItem('samik-payment-reference')}catch{return null}};
+ const remember=id=>{try{if(id)sessionStorage.setItem('samik-payment-reference',id);else sessionStorage.removeItem('samik-payment-reference')}catch{}};
  const finish=(text,error=false,retry=false,paid=false)=>{
   if(settled)return;settled=true;show(text,error);
-  // Razorpay is mounted outside the native dialog, so restore it only after checkout ends.
   if(!dialog.open)dialog.showModal();
-  bookingBusy=false;button.disabled=!bookingMode;button.hidden=!retry;resumeButton.disabled=false;resumeButton.textContent='Check & resume payment';
-  if(paid){try{sessionStorage.removeItem('samik-payment-reference')}catch{}$('#bookingResumePanel').hidden=true;}
-  else if(orderRequested){$('#bookingResumePanel').open=true;$('#bookingResumePhone').value=resume?resumePhone:bookingPhone.value.trim();if(rememberReference){$('#bookingResumeRef').value=requestId;try{sessionStorage.setItem('samik-payment-reference',requestId)}catch{}}else{try{$('#bookingResumeRef').value=sessionStorage.getItem('samik-payment-reference')||$('#bookingResumeRef').value}catch{}}}
-  if(retry)updateBookingFee();
+  bookingBusy=false;button.disabled=!bookingMode;button.hidden=!retry;if(paid)remember(null);
+  if(retry){button.textContent='Start new booking';}
   bookingMessage.scrollIntoView({block:'nearest'});
  };
- try{
-  const payload=resume?{requestId,phone:resumePhone}:{requestId,name:bookingName.value.trim(),phone:bookingPhone.value.trim(),age:$('#bookingAge').value===''?null:Number($('#bookingAge').value),preferredDate:$('#bookingDate').value||null,concern:$('#bookingConcern').value.trim(),consent:$('#bookingConsent').checked,website:$('#bookingWebsite').value,consultationType:$('#bookingType').value,patientCategory:$('#bookingCategory').value};
-  await loadPaymentCheckout();
-  orderRequested=true;
-  const order=await paymentRequest(resume?'resume':'start',payload);
-  if(order.paymentStatus==='Paid'){finish(order.message+' Reference: '+requestId,false,false,true);return;}
-  if(!order.orderId||!order.keyId)throw new Error('Missing payment order');
-  orderReady=true;try{sessionStorage.setItem('samik-payment-reference',requestId)}catch{}
-  const checkout=new window.Razorpay({key:order.keyId,order_id:order.orderId,amount:order.amount,currency:order.currency,name:'Dr. Samik Sharma',description:'Consultation request',theme:{color:'#781d3c'},modal:{ondismiss:()=>{
+ const dismiss=async()=>{
+  if(settled||verifying||closing)return;closing=true;
+  show('Checking payment status…');
+  if(!dialog.open)dialog.showModal();
+  try{
+   const state=await paymentRequest('cancel',{requestId,phone});
    if(verifying)return;
-   finish((failed?'Payment attempt was unsuccessful. ':'Payment was not confirmed. ')+'Use Resume an existing payment to check the same order before retrying. Reference: '+requestId,true);
-  }},handler:async result=>{
+   if(state.paymentStatus==='Paid'){finish(state.message,false,false,true);return;}
+   if(state.retryAllowed){finish((failed?'Payment failed. ':'Payment cancelled. ')+'Start a new booking when ready. Do not use the previous payment QR.',true,true);return;}
+   finish('Payment status needs review. Do not pay again; contact the clinic.',true);
+  }catch(error){finish(error.publicMessage||'Payment status could not be confirmed. Do not pay again; contact the clinic.',true);}
+ };
+ try{
+  const payload={requestId,name:bookingName.value.trim(),phone,age:$('#bookingAge').value===''?null:Number($('#bookingAge').value),preferredDate:$('#bookingDate').value||null,concern:$('#bookingConcern').value.trim(),consent:$('#bookingConsent').checked,website:$('#bookingWebsite').value,consultationType:$('#bookingType').value,patientCategory:$('#bookingCategory').value};
+  await loadPaymentCheckout();
+  // Internal browser reference only: re-check previous attempt before starting a fresh order.
+  const previous=savedRef();
+  if(previous){
+   button.textContent='Checking previous payment…';
+   try{
+    const state=await paymentRequest('cancel',{requestId:previous,phone});
+    if(state.paymentStatus==='Paid'){finish(state.message,false,false,true);return;}
+    if(!state.retryAllowed){finish('The previous payment needs review. Please contact the clinic.',true);return;}
+   }catch(error){
+    if(error.httpStatus!==404){finish(error.publicMessage||'The previous payment could not be checked. Do not pay again; contact the clinic.',true);return;}
+   }
+  }
+  orderRequested=true;remember(requestId);
+  const order=await paymentRequest('start',payload);
+  if(order.paymentStatus==='Paid'){finish(order.message,false,false,true);return;}
+  if(!order.orderId||!order.keyId)throw new Error('Missing payment order');
+  orderReady=true;
+  const checkout=new window.Razorpay({key:order.keyId,order_id:order.orderId,amount:order.amount,currency:order.currency,name:'Dr. Samik Sharma',description:'Consultation request',theme:{color:'#781d3c'},retry:{enabled:false},modal:{ondismiss:dismiss},handler:async result=>{
    if(settled||verifying)return;verifying=true;
-   show('Checking your payment. Please do not pay again.');
-   if(!dialog.open)dialog.showModal();
-   try{const verified=await paymentRequest('verify',{requestId,paymentId:result.razorpay_payment_id,signature:result.razorpay_signature});finish(verified.message+' Reference: '+requestId,false,false,verified.paymentStatus==='Paid');}
-   catch{finish('Payment could not be confirmed yet. Do not pay again; contact the clinic with reference '+requestId+'.',true)}
+   show('Checking your payment. Please do not pay again.');if(!dialog.open)dialog.showModal();
+   try{const verified=await paymentRequest('verify',{requestId,paymentId:result.razorpay_payment_id,signature:result.razorpay_signature});finish(verified.message,false,false,verified.paymentStatus==='Paid');}
+   catch{finish('Payment could not be confirmed yet. Do not pay again; contact the clinic.',true)}
   }});
-  checkout.on('payment.failed',()=>{failed=true;});
-  // A native showModal() is in the browser top layer; even a high-z-index
-  // Razorpay iframe cannot appear above it and the surrounding page is inert.
-  dialog.close();
-  checkout.open();
+  checkout.on('payment.failed',()=>{failed=true;if(typeof checkout.close==='function'){try{checkout.close()}catch{}}dismiss()});
+  dialog.close();checkout.open();
  }catch(error){
   if(!orderRequested)finish('Unable to load secure checkout. Please check your connection and try again, or contact the clinic.',true,true);
-  else if(!orderReady&&error.publicMessage){if(!resume&&[400,403,409,429].includes(error.httpStatus))rememberReference=false;finish(error.publicMessage+(rememberReference?' Reference: '+requestId:' Use your original reference to resume an earlier payment.'),true,!resume&&error.httpStatus===400);}
-  else if(orderReady)finish('A payment order was prepared, but checkout could not open. Please contact the clinic before trying again. Reference: '+requestId,true);
-  else finish('Could not receive a response while preparing your payment. Please contact the clinic before trying again. Reference: '+requestId,true);
+  else if(!orderReady&&error.publicMessage){if([400,403,409,429].includes(error.httpStatus))remember(null);finish(error.publicMessage,true,error.httpStatus===400);}
+  else if(orderReady)await dismiss();
+  else finish('Could not receive a response while preparing your payment. Please contact the clinic before trying again.',true);
  }
 }
-$('#bookingResumeSubmit').addEventListener('click',async()=>{if(bookingBusy)return;bookingBusy=true;await paymentConfigPromise;bookingBusy=false;if(paymentReady)await submitPaidBooking(true);});
 dialog.addEventListener('cancel',event=>{if(bookingBusy)event.preventDefault()});
 dialog.querySelector('.booking-close').addEventListener('click',event=>{if(bookingBusy)event.preventDefault()});
 dialog.addEventListener('close',()=>{if(!bookingBusy&&!dialog.open)resetBooking()});

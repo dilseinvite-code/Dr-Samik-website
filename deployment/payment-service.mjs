@@ -16,7 +16,7 @@ function config(env){
 }
 function publicState(row){return {requestId:row.id,paymentStatus:row.payment.status,appointmentStatus:row.payment.status==='Paid'?row.status:'Awaiting payment',message:row.payment.status==='Paid'?message:'Payment is not yet confirmed. Please contact the clinic before paying again.'}}
 function matchesPayment(p,row){return p&&PAYMENT.test(p.id||'')&&p.order_id===row.payment.orderId&&p.amount===row.payment.amount&&p.currency===row.payment.currency;}
-async function resumeOrder(store,auth,cfg,client,row,now){
+async function cancelOrder(store,auth,cfg,client,row,now){
  if(row.payment.mode!==cfg.mode)throw new Issue('This payment belongs to a different gateway mode. Contact the clinic.',409);
  if(row.payment.status==='Paid')return publicState(row);
  if(!row.payment.orderId)throw new Issue('The original order is still being prepared or needs clinic review. No new order has been created.',409);
@@ -30,22 +30,21 @@ async function resumeOrder(store,auth,cfg,client,row,now){
    const found=(current.requests||[]).find(r=>r.id===row.id&&r.payment?.orderId===row.payment.orderId);
    if(!found)throw new Issue('Request not found.',404);
    if(found.payment.status==='Paid')return {changed:false,output:found};
-   const paid={...found,status:'New',payment:{...found.payment,status:'Paid',paymentId:captured.id,paidAt:new Date(now).toISOString()}};
+   const paid={...found,status:'New',payment:{...found.payment,status:'Paid',paymentId:captured.id,paidAt:new Date(now).toISOString(),...(found.payment.archivedAt?{latePayment:true}: {})}};
    return {changed:true,value:{...current,requests:current.requests.map(r=>r.id===paid.id?paid:r)},output:paid};
   });return publicState(updated);
  }
  if(!['created','attempted'].includes(order.status)||order.amount_paid!==0||order.amount_due!==row.payment.amount||collection.items.some(p=>!['failed'].includes(p.status)))throw new Issue('Payment may already be processing or received. Do not pay again; contact the clinic.',409);
- // Use the existing Razorpay order only, without creating a second order.
- if(collection.items.some(p=>p.status==='failed'))await alter(store,INBOX,auth,emptyInbox(),current=>{
+ // Retain the order internally for late webhooks; hide only verified unpaid attempts.
+ const updated=await alter(store,INBOX,auth,emptyInbox(),current=>{
   const found=(current.requests||[]).find(r=>r.id===row.id&&r.payment?.orderId===row.payment.orderId);
-  if(!found||found.payment.status==='Paid')return {changed:false,output:false};
-  return {changed:true,value:{...current,requests:current.requests.map(r=>r.id===row.id?{...r,payment:{...r.payment,status:'Failed'}}:r)},output:true};
+  if(!found)throw new Issue('Request not found.',404);
+  if(found.payment.status==='Paid')return {changed:false,output:found};
+  const archived={...found,status:'Closed',payment:{...found.payment,status:collection.items.some(p=>p.status==='failed')?'Failed':'Cancelled',archivedAt:found.payment.archivedAt||new Date(now).toISOString()}};
+  return {changed:true,value:{...current,requests:current.requests.map(r=>r.id===row.id?archived:r)},output:archived};
  });
- const {value}=await read(store,INBOX,auth,emptyInbox());const latest=(value.requests||[]).find(r=>r.id===row.id&&r.payment?.orderId===row.payment.orderId);
- if(!latest)throw new Issue('Request not found.',404);
- if(latest.payment.status==='Paid')return publicState(latest);
- const {value:content}=await read(store,CONTENT,auth,{});if(content.acceptRequests===false)throw new Issue('Appointment requests are paused. Contact the clinic before paying.',503);
- return {requestId:row.id,orderId:row.payment.orderId,keyId:cfg.key,amount:row.payment.amount,currency:CURRENCY};
+ if(updated.payment.status==='Paid')return publicState(updated);
+ return {paymentStatus:updated.payment.status,retryAllowed:true,message:'Payment was not completed. You can start a new booking.'};
 }
 export function createPaymentHandler(store,env=process.env,clientFactory=c=>new Razorpay({key_id:c.key,key_secret:c.secret}),clock=()=>Date.now()){
  return async request=>{
@@ -68,7 +67,7 @@ export function createPaymentHandler(store,env=process.env,clientFactory=c=>new 
      if(!row)throw new Issue('Order not found.',404);
      if(row.payment.mode!==cfg.mode||payment.amount!==row.payment.amount||payment.currency!==row.payment.currency)throw new Issue('Invalid payment.',400);
      if(row.payment.status==='Paid')return {changed:false,output:true};
-     const next=rows.map(r=>r.id===row.id?{...r,status:'New',payment:{...r.payment,status:'Paid',paymentId:payment.id,paidAt:new Date(clock()).toISOString()}}:r);
+     const next=rows.map(r=>r.id===row.id?{...r,status:'New',payment:{...r.payment,status:'Paid',paymentId:payment.id,paidAt:new Date(clock()).toISOString(),...(r.payment.archivedAt?{latePayment:true}:{})}}:r);
      return {changed:true,value:{...state,requests:next},output:true};
     });return response({received:true});
    }
@@ -79,13 +78,14 @@ export function createPaymentHandler(store,env=process.env,clientFactory=c=>new 
     const {value}=await read(store,INBOX,auth,emptyInbox());const row=(value.requests||[]).find(r=>r.id===body.requestId&&r.payment);
     if(!row)throw new Issue('Request not found.',404);return response(publicState(row));
    }
-   if(path==='resume'){
+   if(path==='resume')throw new Issue('Please refresh the website and start a new booking.',409);
+   if(path==='cancel'){
     if(Object.keys(body).some(k=>!['requestId','phone'].includes(k)))invalid();
     const contact=phone(body.phone);const {value}=await read(store,INBOX,auth,emptyInbox());
     const row=(value.requests||[]).find(r=>r.id===body.requestId&&r.payment&&r.phone.replace(/\D/g,'')===contact.digits);
-    if(!row)throw new Issue('Payment reference and phone do not match. Check both and try again.',404);
-    stage='gateway-resume';
-    return response(await resumeOrder(store,auth,cfg,clientFactory(cfg),row,clock()));
+    if(!row)throw new Issue('The earlier payment request could not be found.',404);
+    stage='gateway-cancel';
+    return response(await cancelOrder(store,auth,cfg,clientFactory(cfg),row,clock()));
    }
    if(path==='start'){
     if(Object.keys(body).some(k=>!['requestId','name','phone','age','preferredDate','concern','consent','website','consultationType','patientCategory'].includes(k))||body.consent!==true||!['online','clinic'].includes(body.consultationType)||!Object.hasOwn(FEES,body.patientCategory)||body.website)invalid();
@@ -100,7 +100,7 @@ export function createPaymentHandler(store,env=process.env,clientFactory=c=>new 
     const reserved=await alter(store,INBOX,auth,emptyInbox(),current=>{
      const rows=current.requests||[], existing=rows.find(r=>r.id===body.requestId);
      if(existing){if(!existing.payment||existing.payment.mode!==cfg.mode||existing.phone.replace(/\D/g,'')!==contact.digits||existing.patientCategory!==body.patientCategory||existing.consultationType!==body.consultationType)throw new Issue('Invalid request.',409);return {changed:false,output:{row:existing,created:false}};}
-     const recent=rows.find(r=>r.payment&&r.phone.replace(/\D/g,'')===contact.digits&&now-Date.parse(r.createdAt)<3600000);
+     const recent=rows.find(r=>r.payment&&!(r.payment.archivedAt&&['Cancelled','Failed'].includes(r.payment.status))&&r.phone.replace(/\D/g,'')===contact.digits&&now-Date.parse(r.createdAt)<3600000);
      if(recent)throw new Issue('A recent payment request already exists. Please contact the clinic before trying again.',409);
      const daily=current.daily?.date===day?current.daily:{date:day,count:0},rate=current.rate?.bucket===bucket?current.rate:{bucket,counts:{}};
      if(rows.length>=1000||daily.count>=250||rateKey&&(rate.counts[rateKey]||0)>=8)throw new Issue('Too many requests. Please contact the clinic.',429);
@@ -108,7 +108,8 @@ export function createPaymentHandler(store,env=process.env,clientFactory=c=>new 
      return {changed:true,value:{...current,requests:[row,...rows],daily:{date:day,count:daily.count+1},rate:{bucket,counts:{...rate.counts,...(rateKey?{[rateKey]:(rate.counts[rateKey]||0)+1}:{})}}},output:{row,created:true}};
     });
     const {row:state,created}=reserved;
-    if(state.payment.orderId){stage='gateway-resume';return response(await resumeOrder(store,auth,cfg,clientFactory(cfg),state,clock()));}
+    if(state.payment.status==='Paid')return response(publicState(state));
+    if(state.payment.orderId)throw new Issue('An earlier payment exists. Check its status before starting a new booking.',409);
     if(!created)throw new Issue('Your booking is being prepared. Please contact the clinic before retrying.',409);
     stage='gateway-order';
     const client=clientFactory(cfg);const order=await client.orders.create({amount,currency:CURRENCY,receipt:body.requestId});
@@ -130,7 +131,7 @@ export function createPaymentHandler(store,env=process.env,clientFactory=c=>new 
     await alter(store,INBOX,auth,emptyInbox(),current=>{
      const rows=current.requests||[],found=rows.find(r=>r.id===row.id&&r.payment?.orderId===row.payment.orderId);if(!found)throw new Issue('Request not found.',404);
      if(found.payment.status==='Paid')return {changed:false,output:true};
-     return {changed:true,value:{...current,requests:rows.map(r=>r.id===row.id?{...r,status:'New',payment:{...r.payment,status:'Paid',paymentId:body.paymentId,paidAt:new Date(clock()).toISOString()}}:r)},output:true};
+     return {changed:true,value:{...current,requests:rows.map(r=>r.id===row.id?{...r,status:'New',payment:{...r.payment,status:'Paid',paymentId:body.paymentId,paidAt:new Date(clock()).toISOString(),...(r.payment.archivedAt?{latePayment:true}:{})}}:r)},output:true};
     });return response({requestId:row.id,paymentStatus:'Paid',appointmentStatus:'New',message});
    }
    return response({error:'Not found.'},404);
