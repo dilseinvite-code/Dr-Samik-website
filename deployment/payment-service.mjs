@@ -4,7 +4,7 @@ import {createHmac} from 'node:crypto';
 import {blobAuthOptions,configured,sameOrigin,response} from './admin-session.mjs';
 import {CONTENT,INBOX,Issue,invalid,string,number,phone,read,alter,requestJson,emptyInbox,preferredDate} from './site-service.mjs';
 const {validatePaymentVerification,validateWebhookSignature}=razorpayUtils;
-const AMOUNT=80000, CURRENCY='INR';
+const FEES=Object.freeze({indian:100000,nri:250000}), CURRENCY='INR';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const ORDER=/^order_[A-Za-z0-9]+$/, PAYMENT=/^pay_[A-Za-z0-9]+$/;
 const message='Payment received. The clinic will contact you to confirm the appointment time.';
@@ -18,7 +18,7 @@ function publicState(row){return {requestId:row.id,paymentStatus:row.payment.sta
 export function createPaymentHandler(store,env=process.env,clientFactory=c=>new Razorpay({key_id:c.key,key_secret:c.secret}),clock=()=>Date.now()){
  return async request=>{
   const cfg=config(env),auth=blobAuthOptions(env,request),path=new URL(request.url).searchParams.get('op')||'status';
-  if(request.method==='GET'&&path==='config'){if(env.RAZORPAY_ENABLED==='true'&&(!cfg||!auth||!configured(env)))return response({error:'Booking configuration unavailable.'},503);return response({enabled:Boolean(cfg&&auth&&configured(env)),amount:AMOUNT,currency:CURRENCY,...(cfg?{mode:cfg.mode}:{})});}
+  if(request.method==='GET'&&path==='config'){if(env.RAZORPAY_ENABLED==='true'&&(!cfg||!auth||!configured(env)))return response({error:'Booking configuration unavailable.'},503);return response({enabled:Boolean(cfg&&auth&&configured(env)),fees:FEES,currency:CURRENCY,...(cfg?{mode:cfg.mode}:{})});}
   if(!cfg||!auth||!configured(env))return response({error:'Online payment is not available yet. Please contact the clinic.'},503);
   if(request.method!=='POST')return response({error:'Method not allowed.'},405);
   try{
@@ -29,10 +29,11 @@ export function createPaymentHandler(store,env=process.env,clientFactory=c=>new 
     let event;try{event=JSON.parse(raw)}catch{throw new Issue('Invalid notification.',400)}
     if(!['payment.captured','order.paid'].includes(event.event))return response({received:true});
     const payment=event.payload?.payment?.entity;
-    if(!payment||!ORDER.test(payment.order_id||'')||!PAYMENT.test(payment.id||'')||payment.amount!==AMOUNT||payment.currency!==CURRENCY||payment.status!=='captured')throw new Issue('Invalid payment.',400);
+    if(!payment||!ORDER.test(payment.order_id||'')||!PAYMENT.test(payment.id||'')||!Number.isSafeInteger(payment.amount)||payment.currency!==CURRENCY||payment.status!=='captured')throw new Issue('Invalid payment.',400);
     await alter(store,INBOX,auth,emptyInbox(),state=>{
      const rows=state.requests||[],row=rows.find(r=>r.payment?.orderId===payment.order_id);
      if(!row)throw new Issue('Order not found.',404);
+     if(row.payment.mode!==cfg.mode||payment.amount!==row.payment.amount||payment.currency!==row.payment.currency)throw new Issue('Invalid payment.',400);
      if(row.payment.status==='Paid')return {changed:false,output:true};
      const next=rows.map(r=>r.id===row.id?{...r,payment:{...r.payment,status:'Paid',paymentId:payment.id,paidAt:new Date(clock()).toISOString()}}:r);
      return {changed:true,value:{...state,requests:next},output:true};
@@ -46,7 +47,8 @@ export function createPaymentHandler(store,env=process.env,clientFactory=c=>new 
     if(!row)throw new Issue('Request not found.',404);return response(publicState(row));
    }
    if(path==='start'){
-    if(Object.keys(body).some(k=>!['requestId','name','phone','age','preferredDate','concern','consent','website','consultationType'].includes(k))||body.consent!==true||!['online','clinic'].includes(body.consultationType)||body.website)invalid();
+    if(Object.keys(body).some(k=>!['requestId','name','phone','age','preferredDate','concern','consent','website','consultationType','patientCategory'].includes(k))||body.consent!==true||!['online','clinic'].includes(body.consultationType)||!Object.hasOwn(FEES,body.patientCategory)||body.website)invalid();
+    const amount=FEES[body.patientCategory];
     const name=string(body.name,100),contact=phone(body.phone),now=clock(),createdAt=new Date(now).toISOString();
     const age=body.age==null?null:number(body.age,0,120),date=preferredDate(body.preferredDate,now),concern=string(body.concern,200,{multiline:true});
     const {value:content}=await read(store,CONTENT,auth,{});if(content.acceptRequests===false)throw new Issue('Appointment requests are paused. Please contact the clinic.',503);
@@ -54,23 +56,23 @@ export function createPaymentHandler(store,env=process.env,clientFactory=c=>new 
     const rateKey=addr?createHmac('sha256',env.ADMIN_ACCESS_KEY.trim()).update('consultation-rate:'+bucket+':'+addr).digest('hex'):null;
     const reserved=await alter(store,INBOX,auth,emptyInbox(),current=>{
      const rows=current.requests||[], existing=rows.find(r=>r.id===body.requestId);
-     if(existing){if(!existing.payment)throw new Issue('Invalid request.',409);return {changed:false,output:{row:existing,created:false}};}
+     if(existing){if(!existing.payment||existing.payment.mode!==cfg.mode||existing.patientCategory!==body.patientCategory||existing.consultationType!==body.consultationType)throw new Issue('Invalid request.',409);return {changed:false,output:{row:existing,created:false}};}
      const recent=rows.find(r=>r.payment&&r.phone.replace(/\D/g,'')===contact.digits&&now-Date.parse(r.createdAt)<3600000);
      if(recent)throw new Issue('A recent payment request already exists. Please contact the clinic before trying again.',409);
      const daily=current.daily?.date===day?current.daily:{date:day,count:0},rate=current.rate?.bucket===bucket?current.rate:{bucket,counts:{}};
      if(rows.length>=1000||daily.count>=250||rateKey&&(rate.counts[rateKey]||0)>=8)throw new Issue('Too many requests. Please contact the clinic.',429);
-     const row={id:body.requestId,name,phone:contact.display,age,preferredDate:date,concern,createdAt,consentAt:createdAt,status:'New',consultationType:body.consultationType,payment:{status:'Creating',amount:AMOUNT,currency:CURRENCY,mode:cfg.mode}};
+     const row={id:body.requestId,name,phone:contact.display,age,preferredDate:date,concern,createdAt,consentAt:createdAt,status:'New',consultationType:body.consultationType,patientCategory:body.patientCategory,payment:{status:'Creating',amount,currency:CURRENCY,mode:cfg.mode}};
      return {changed:true,value:{...current,requests:[row,...rows],daily:{date:day,count:daily.count+1},rate:{bucket,counts:{...rate.counts,...(rateKey?{[rateKey]:(rate.counts[rateKey]||0)+1}:{})}}},output:{row,created:true}};
     });
     const {row:state,created}=reserved;
-    if(state.payment.orderId){if(state.payment.status==='Paid')return response(publicState(state));return response({requestId:state.id,orderId:state.payment.orderId,keyId:cfg.key,amount:AMOUNT,currency:CURRENCY});}
+    if(state.payment.orderId){if(state.payment.status==='Paid')return response(publicState(state));return response({requestId:state.id,orderId:state.payment.orderId,keyId:cfg.key,amount:state.payment.amount,currency:CURRENCY});}
     if(!created)throw new Issue('Your booking is being prepared. Please contact the clinic before retrying.',409);
-    const client=clientFactory(cfg);const order=await client.orders.create({amount:AMOUNT,currency:CURRENCY,receipt:body.requestId});
-    if(!ORDER.test(order.id||'')||order.amount!==AMOUNT||order.currency!==CURRENCY)throw new Error('Invalid order response');
+    const client=clientFactory(cfg);const order=await client.orders.create({amount,currency:CURRENCY,receipt:body.requestId});
+    if(!ORDER.test(order.id||'')||order.amount!==amount||order.currency!==CURRENCY)throw new Error('Invalid order response');
     await alter(store,INBOX,auth,emptyInbox(),current=>{
      const row=(current.requests||[]).find(r=>r.id===body.requestId);if(!row||row.payment.orderId)throw new Issue('Booking state changed. Please contact the clinic.',409);
      const requests=current.requests.map(r=>r.id===row.id?{...r,payment:{...r.payment,status:'Pending',orderId:order.id}}:r);return {changed:true,value:{...current,requests},output:true};
-    });return response({requestId:body.requestId,orderId:order.id,keyId:cfg.key,amount:AMOUNT,currency:CURRENCY});
+    });return response({requestId:body.requestId,orderId:order.id,keyId:cfg.key,amount,currency:CURRENCY});
    }
    if(path==='verify'){
     if(!PAYMENT.test(body.paymentId||'')||typeof body.signature!=='string'||!/^[a-f0-9]{64}$/i.test(body.signature))invalid();
@@ -78,7 +80,7 @@ export function createPaymentHandler(store,env=process.env,clientFactory=c=>new 
     if(!row)throw new Issue('Request not found.',404);
     if(!validatePaymentVerification({order_id:row.payment.orderId,payment_id:body.paymentId},body.signature,cfg.secret))throw new Issue('Could not verify payment.',400);
     const payment=await clientFactory(cfg).payments.fetch(body.paymentId);
-    if(payment.id!==body.paymentId||payment.order_id!==row.payment.orderId||payment.amount!==AMOUNT||payment.currency!==CURRENCY)throw new Issue('Could not verify payment.',400);
+    if(payment.id!==body.paymentId||payment.order_id!==row.payment.orderId||row.payment.mode!==cfg.mode||payment.amount!==row.payment.amount||payment.currency!==CURRENCY)throw new Issue('Could not verify payment.',400);
     if(payment.status!=='captured')return response({requestId:row.id,paymentStatus:'Pending',message:'Payment is being verified. Please do not pay again; contact the clinic if needed.'},202);
     await alter(store,INBOX,auth,emptyInbox(),current=>{
      const rows=current.requests||[],found=rows.find(r=>r.id===row.id&&r.payment?.orderId===row.payment.orderId);if(!found)throw new Issue('Request not found.',404);
