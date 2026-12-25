@@ -16,10 +16,41 @@ function config(env){
 }
 function publicState(row){return {requestId:row.id,paymentStatus:row.payment.status,appointmentStatus:row.payment.status==='Paid'?row.status:'Awaiting payment',message:row.payment.status==='Paid'?message:'Payment is not yet confirmed. Please contact the clinic before paying again.'}}
 function matchesPayment(p,row){return p&&PAYMENT.test(p.id||'')&&p.order_id===row.payment.orderId&&p.amount===row.payment.amount&&p.currency===row.payment.currency;}
+function validOrder(order,row){
+ return order&&ORDER.test(order.id||'')&&order.receipt===row.id&&order.amount===row.payment.amount&&order.currency===row.payment.currency;
+}
+function orderLinked(row,order){return {...row,payment:{...row.payment,status:'Pending',orderId:order.id}}}
+async function linkOrder(store,auth,row,order,snapshot){
+ if(!validOrder(order,row))throw new Issue('The payment order could not be matched safely. Contact the clinic.',409);
+ // Use the exact ETag from the reservation write when available. No immediate stale read necessary.
+ if(snapshot?.etag&&snapshot.value){
+  const updated=orderLinked(row,order),value={...snapshot.value,requests:snapshot.value.requests.map(r=>r.id===row.id?updated:r)};
+  try{
+   await store.put(INBOX,JSON.stringify(value),{...auth,access:'private',contentType:'application/json',addRandomSuffix:false,allowOverwrite:true,ifMatch:snapshot.etag,cacheControlMaxAge:60});
+   return updated;
+  }catch{/* Retry using the current version rather than overwriting concurrent changes. */}
+ }
+ return alter(store,INBOX,auth,emptyInbox(),current=>{
+  const found=(current.requests||[]).find(r=>r.id===row.id);
+  if(!found||!found.payment||found.payment.amount!==row.payment.amount||found.payment.mode!==row.payment.mode)throw new Issue('Booking state changed. Contact the clinic.',409);
+  if(found.payment.orderId===order.id)return {changed:false,output:found};
+  if(found.payment.orderId)throw new Issue('Another order has already been recorded. Contact the clinic.',409);
+  const updated=orderLinked(found,order);
+  return {changed:true,value:{...current,requests:current.requests.map(r=>r.id===row.id?updated:r)},output:updated};
+ });
+}
+async function recoverOrder(store,auth,client,row){
+ if(row.payment.orderId)return row;
+ const result=await client.orders.all({receipt:row.id,count:100});
+ if(!Array.isArray(result?.items))throw new Error('Order lookup failed');
+ const matches=result.items.filter(order=>order.receipt===row.id);
+ if(matches.length!==1||!validOrder(matches[0],row))throw new Issue('The earlier payment order needs clinic review. No new order has been created.',409);
+ return linkOrder(store,auth,row,matches[0]);
+}
 async function cancelOrder(store,auth,cfg,client,row,now){
  if(row.payment.mode!==cfg.mode)throw new Issue('This payment belongs to a different gateway mode. Contact the clinic.',409);
  if(row.payment.status==='Paid')return publicState(row);
- if(!row.payment.orderId)throw new Issue('The original order is still being prepared or needs clinic review. No new order has been created.',409);
+ if(!row.payment.orderId)row=await recoverOrder(store,auth,client,row);
  const order=await client.orders.fetch(row.payment.orderId);
  if(order.id!==row.payment.orderId||order.amount!==row.payment.amount||order.currency!==row.payment.currency||order.receipt!==row.id)throw new Issue('The original order could not be verified. Contact the clinic.',409);
  const collection=await client.orders.fetchPayments(row.payment.orderId);
@@ -62,6 +93,13 @@ export function createPaymentHandler(store,env=process.env,clientFactory=c=>new 
     if(!['payment.captured','order.paid'].includes(event.event))return response({received:true});
     const payment=event.payload?.payment?.entity;
     if(!payment||!ORDER.test(payment.order_id||'')||!PAYMENT.test(payment.id||'')||!Number.isSafeInteger(payment.amount)||payment.currency!==CURRENCY||payment.status!=='captured')throw new Issue('Invalid payment.',400);
+    const {value:inbox}=await read(store,INBOX,auth,emptyInbox());
+    if(!(inbox.requests||[]).some(r=>r.payment?.orderId===payment.order_id)){
+     const providerOrder=await clientFactory(cfg).orders.fetch(payment.order_id);
+     const missing=(inbox.requests||[]).find(r=>r.id===providerOrder.receipt&&r.payment?.mode===cfg.mode);
+     if(!missing||!validOrder(providerOrder,missing)||payment.amount!==missing.payment.amount||payment.currency!==missing.payment.currency)throw new Issue('Order not found.',404);
+     await linkOrder(store,auth,missing,providerOrder);
+    }
     await alter(store,INBOX,auth,emptyInbox(),state=>{
      const rows=state.requests||[],row=rows.find(r=>r.payment?.orderId===payment.order_id);
      if(!row)throw new Issue('Order not found.',404);
@@ -97,7 +135,7 @@ export function createPaymentHandler(store,env=process.env,clientFactory=c=>new 
     const addr=request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim()||'',bucket=Math.floor(now/600000),day=createdAt.slice(0,10);
     const rateKey=addr?createHmac('sha256',env.ADMIN_ACCESS_KEY.trim()).update('consultation-rate:'+bucket+':'+addr).digest('hex'):null;
     stage='booking-reservation';
-    const reserved=await alter(store,INBOX,auth,emptyInbox(),current=>{
+    const reservation=await alter(store,INBOX,auth,emptyInbox(),current=>{
      const rows=current.requests||[], existing=rows.find(r=>r.id===body.requestId);
      if(existing){if(!existing.payment||existing.payment.mode!==cfg.mode||existing.phone.replace(/\D/g,'')!==contact.digits||existing.patientCategory!==body.patientCategory||existing.consultationType!==body.consultationType)throw new Issue('Invalid request.',409);return {changed:false,output:{row:existing,created:false}};}
      const recent=rows.find(r=>r.payment&&!(r.payment.archivedAt&&['Cancelled','Failed'].includes(r.payment.status))&&r.phone.replace(/\D/g,'')===contact.digits&&now-Date.parse(r.createdAt)<3600000);
@@ -106,19 +144,16 @@ export function createPaymentHandler(store,env=process.env,clientFactory=c=>new 
      if(rows.length>=1000||daily.count>=250||rateKey&&(rate.counts[rateKey]||0)>=8)throw new Issue('Too many requests. Please contact the clinic.',429);
      const row={id:body.requestId,name,phone:contact.display,age,preferredDate:date,concern,createdAt,consentAt:createdAt,status:'Awaiting payment',consultationType:body.consultationType,patientCategory:body.patientCategory,payment:{status:'Creating',amount,currency:CURRENCY,mode:cfg.mode}};
      return {changed:true,value:{...current,requests:[row,...rows],daily:{date:day,count:daily.count+1},rate:{bucket,counts:{...rate.counts,...(rateKey?{[rateKey]:(rate.counts[rateKey]||0)+1}:{})}}},output:{row,created:true}};
-    });
-    const {row:state,created}=reserved;
+    },{snapshot:true});
+    const {row:state,created}=reservation.output;
     if(state.payment.status==='Paid')return response(publicState(state));
     if(state.payment.orderId)throw new Issue('An earlier payment exists. Check its status before starting a new booking.',409);
     if(!created)throw new Issue('Your booking is being prepared. Please contact the clinic before retrying.',409);
     stage='gateway-order';
     const client=clientFactory(cfg);const order=await client.orders.create({amount,currency:CURRENCY,receipt:body.requestId});
-    if(!ORDER.test(order.id||'')||order.amount!==amount||order.currency!==CURRENCY)throw new Error('Invalid order response');
+    if(!validOrder(order,state))throw new Error('Invalid order response');
     stage='order-storage';
-    await alter(store,INBOX,auth,emptyInbox(),current=>{
-     const row=(current.requests||[]).find(r=>r.id===body.requestId);if(!row||row.payment.orderId)throw new Issue('Booking state changed. Please contact the clinic.',409);
-     const requests=current.requests.map(r=>r.id===row.id?{...r,payment:{...r.payment,status:'Pending',orderId:order.id}}:r);return {changed:true,value:{...current,requests},output:true};
-    });return response({requestId:body.requestId,orderId:order.id,keyId:cfg.key,amount,currency:CURRENCY});
+    await linkOrder(store,auth,state,order,reservation);return response({requestId:body.requestId,orderId:order.id,keyId:cfg.key,amount,currency:CURRENCY});
    }
    if(path==='verify'){
     if(!PAYMENT.test(body.paymentId||'')||typeof body.signature!=='string'||!/^[a-f0-9]{64}$/i.test(body.signature))invalid();
@@ -138,14 +173,14 @@ export function createPaymentHandler(store,env=process.env,clientFactory=c=>new 
   }catch(e){
    if(e instanceof Issue){console.warn('Payment request rejected:',path,stage,e.status);return response({error:e.message},e.status);}
    const providerStatus=Number(e?.statusCode||e?.response?.status)||0;
-   console.error('Payment service error:',path,stage,providerStatus);
+   console.error('Payment service error:',path,stage,providerStatus,typeof e?.name==='string'&&/^[A-Za-z]+Error$/.test(e.name)?e.name:'UnknownError');
    let error='Unable to complete the payment step. Please contact the clinic before trying again.';
    if(path==='start'){
     if(stage==='gateway-order'&&(providerStatus===401||providerStatus===403))error='The payment gateway rejected the clinic account credentials or permissions. Please contact the clinic.';
     else if(stage==='gateway-order'&&providerStatus===400)error='The payment gateway rejected the order. Please contact the clinic to check its gateway settings.';
     else if(stage==='gateway-order')error='The payment gateway did not return a valid order. Please contact the clinic before trying again.';
     else if(stage==='storage-read'||stage==='booking-reservation')error='The appointment system could not prepare the booking. Please contact the clinic.';
-    else if(stage==='order-storage')error='The order could not be recorded. Please contact the clinic before trying again.';
+    else if(stage==='order-storage')error='The order could not be recorded. Use Check & retry to check the same order before another attempt.';
    }
    return response({error},503);
   }

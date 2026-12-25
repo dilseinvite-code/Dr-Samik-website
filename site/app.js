@@ -407,7 +407,7 @@ async function submitPaidBooking(){
   if(settled)return;settled=true;show(text,error);
   if(!dialog.open)dialog.showModal();
   bookingBusy=false;button.disabled=!bookingMode;button.hidden=!retry;if(paid)remember(null);
-  if(retry){button.textContent='Start new booking';}
+  if(retry){button.textContent='Check & retry booking';}
   bookingMessage.scrollIntoView({block:'nearest'});
  };
  const dismiss=async()=>{
@@ -452,7 +452,7 @@ async function submitPaidBooking(){
   dialog.close();checkout.open();
  }catch(error){
   if(!orderRequested)finish('Unable to load secure checkout. Please check your connection and try again, or contact the clinic.',true,true);
-  else if(!orderReady&&error.publicMessage){if([400,403,409,429].includes(error.httpStatus))remember(null);finish(error.publicMessage,true,error.httpStatus===400);}
+  else if(!orderReady&&error.publicMessage){if([400,403,409,429].includes(error.httpStatus))remember(null);finish(error.publicMessage,true,error.httpStatus===400||error.httpStatus===503);}
   else if(orderReady)await dismiss();
   else finish('Could not receive a response while preparing your payment. Please contact the clinic before trying again.',true);
  }

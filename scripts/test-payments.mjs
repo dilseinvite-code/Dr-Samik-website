@@ -63,6 +63,30 @@ const late=JSON.stringify({event:'payment.captured',payload:{payment:{entity:{id
 const lateSig=createHmac('sha256',env.RAZORPAY_WEBHOOK_SECRET).update(late).digest('hex');
 assert.equal((await cancelHandler(new Request(origin+'/api/payments?op=webhook',{method:'POST',headers:{'x-razorpay-signature':lateSig},body:late}))).status,200);
 assert.equal((await (await cancelHandler(req('status',{requestId:original.requestId}))).json()).paymentStatus,'Paid');
+// A gateway order may be created even if the second private-blob write fails.
+// Recover the original by receipt instead of creating another order blindly.
+class LinkFailureStore extends Store {
+ fail=true;
+ async put(path,text,options){
+  const data=JSON.parse(text);
+  if(this.fail&&data.requests?.some(r=>r.payment?.orderId))throw Object.assign(Error('simulated storage failure'),{name:'BlobPreconditionFailedError'});
+  return super.put(path,text,options);
+ }
+}
+const recoveryStore=new LinkFailureStore(),recoveryOrders=new Map();let recoveryCreates=0;
+const recoveryGateway=()=>({orders:{
+ create:async o=>{const order={id:'order_recovery'+(++recoveryCreates),amount:o.amount,currency:o.currency,receipt:o.receipt,status:'created',amount_paid:0,amount_due:o.amount};recoveryOrders.set(order.id,order);return order},
+ fetch:async id=>recoveryOrders.get(id),all:async ({receipt})=>({items:[...recoveryOrders.values()].filter(o=>o.receipt===receipt)}),fetchPayments:async()=>({items:[]})
+ }});
+const recoveryHandler=createPaymentHandler(recoveryStore,env,recoveryGateway,now),broken={...info,requestId:randomUUID()};
+assert.equal((await recoveryHandler(req('start',broken))).status,503);
+assert.equal(recoveryCreates,1);
+assert.equal((await (await recoveryHandler(req('status',{requestId:broken.requestId}))).json()).paymentStatus,'Creating');
+recoveryStore.fail=false;
+const recovered=await recoveryHandler(req('cancel',{requestId:broken.requestId,phone:broken.phone}));
+assert.equal(recovered.status,200);assert.equal((await recovered.json()).retryAllowed,true);assert.equal(recoveryCreates,1);
+const restarted=await recoveryHandler(req('start',{...broken,requestId:randomUUID()}));
+assert.equal(restarted.status,200);assert.equal(recoveryCreates,2);
 const unauthorized=await enquiries(new Request(origin+'/api/enquiries'));assert.equal(unauthorized.status,401);
 const freeAttempt=await enquiries(new Request(origin+'/api/enquiries',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({action:'submit'})}));assert.equal(freeAttempt.status,503);
 // The browser may close immediately after payment; a webhook must still record it.

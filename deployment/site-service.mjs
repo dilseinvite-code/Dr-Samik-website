@@ -63,15 +63,19 @@ export async function read(store,path,auth,fallback){
  if(r.statusCode!==200||!r.stream)throw Error('Storage read failed');
  return {value:await new Response(r.stream).json(),etag:r.blob.etag};
 }
-export async function alter(store,path,auth,fallback,transform){
+export async function alter(store,path,auth,fallback,transform,{snapshot=false}={}){
  for(let attempt=0;attempt<5;attempt++){
-  const {value,etag}=await read(store,path,auth,fallback);
-  const result=transform(value);
-  if(!result.changed)return result.output;
   try{
-   await store.put(path,JSON.stringify(result.value),{...auth,access:'private',contentType:'application/json',addRandomSuffix:false,allowOverwrite:Boolean(etag),...(etag?{ifMatch:etag}:{}),cacheControlMaxAge:60});
-   return result.output;
-  }catch(e){if(attempt===4)throw e}
+   const {value,etag}=await read(store,path,auth,fallback);
+   const result=transform(value);
+   if(!result.changed)return snapshot?{output:result.output,value,etag}:result.output;
+   const written=await store.put(path,JSON.stringify(result.value),{...auth,access:'private',contentType:'application/json',addRandomSuffix:false,allowOverwrite:Boolean(etag),...(etag?{ifMatch:etag}:{}),cacheControlMaxAge:60});
+   return snapshot?{output:result.output,value:result.value,etag:written?.etag}:result.output;
+  }catch(e){
+   if(e instanceof Issue||attempt===4)throw e;
+   // Back off on transient storage errors and optimistic concurrency conflicts.
+   await new Promise(resolve=>setTimeout(resolve,100*2**attempt));
+  }
  }
 }
 export async function requestJson(request,limit){
