@@ -1085,3 +1085,5 @@ body.admin-mode .floating-whatsapp,body:has(dialog[open]) .floating-whatsapp{dis
  .procedure-care{padding:48px 0}.procedure-care-heading{display:block}.procedure-care-heading>p{margin-top:18px}
  .procedure-care-cards{grid-template-columns:minmax(0,1fr)}
 }
+
+#paidBookingFields select{display:block;width:100%;padding:12px;border:1px solid #cdbbc2;border-radius:7px;background:white;color:#20191c;font-size:16px}.booking-fee{margin:10px 0;color:var(--wine);font-size:15px}
