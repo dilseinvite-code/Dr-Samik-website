@@ -10,7 +10,8 @@
     "test:vercel": "node scripts/test-vercel.mjs"
   },
   "dependencies": {
-    "@vercel/blob": "2.9.0"
+    "@vercel/blob": "2.9.0",
+    "razorpay": "^2.9.9"
   },
   "engines": {
     "node": "22.x"

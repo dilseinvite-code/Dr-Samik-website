@@ -2,22 +2,22 @@ import {createHmac,randomUUID} from 'node:crypto';
 import {authenticated,sameOrigin,blobAuthOptions,configured,response} from './admin-session.mjs';
 
 const ROOT='samik-editorial/v1/';
-const CONTENT=ROOT+'content.json', INBOX=ROOT+'consultation-inbox.json';
+export const CONTENT=ROOT+'content.json', INBOX=ROOT+'consultation-inbox.json';
 import {PROCS as PROCEDURE_IDS} from './procedure-catalog.mjs';
 const PROCS=new Set(PROCEDURE_IDS);
 const STATUSES=new Set(['New','Contacted','Scheduled','Completed','Closed']);
 const ID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const record=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
-class Issue extends Error { constructor(message,status=400){super(message);this.status=status} }
-const invalid=()=>{throw new Issue('Please check the submitted fields.')};
-function string(value,max,{multiline=false}={}){
+export class Issue extends Error { constructor(message,status=400){super(message);this.status=status} }
+export const invalid=()=>{throw new Issue('Please check the submitted fields.')};
+export function string(value,max,{multiline=false}={}){
  if(typeof value!=='string')invalid();
  const v=value.trim();
  if(!v||v.length>max||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v)||(!multiline&&/[\r\n]/.test(v)))invalid();
  return v;
 }
-function number(value,min,max){if(!Number.isInteger(value)||value<min||value>max)invalid();return value}
-function phone(value){
+export function number(value,min,max){if(!Number.isInteger(value)||value<min||value>max)invalid();return value}
+export function phone(value){
  if(typeof value!=='string'||value.length>24||!/^\+?[0-9 ()-]+$/.test(value.trim()))invalid();
  const digits=value.replace(/\D/g,'');if(digits.length<7||digits.length>15||/^([0-9])\1+$/.test(digits))invalid();
  return {display:value.trim(),digits};
@@ -57,13 +57,13 @@ function mergeContent(current,p){
  if(p.edits){next.edits={...current.edits};for(const [id,v] of Object.entries(p.edits))next.edits[id]={...next.edits[id],...v};}
  return next;
 }
-async function read(store,path,auth,fallback){
+export async function read(store,path,auth,fallback){
  const r=await store.get(path,{...auth,access:'private',useCache:false});
  if(!r)return {value:fallback,etag:null};
  if(r.statusCode!==200||!r.stream)throw Error('Storage read failed');
  return {value:await new Response(r.stream).json(),etag:r.blob.etag};
 }
-async function alter(store,path,auth,fallback,transform){
+export async function alter(store,path,auth,fallback,transform){
  for(let attempt=0;attempt<5;attempt++){
   const {value,etag}=await read(store,path,auth,fallback);
   const result=transform(value);
@@ -74,7 +74,7 @@ async function alter(store,path,auth,fallback,transform){
   }catch(e){if(attempt===4)throw e}
  }
 }
-async function requestJson(request,limit){
+export async function requestJson(request,limit){
  if(!request.headers.get('content-type')?.toLowerCase().startsWith('application/json'))throw new Issue('Expected JSON.',415);
  if(Number(request.headers.get('content-length')||0)>limit)throw new Issue('Request too large.',413);
  let body;try{const raw=await request.text();if(Buffer.byteLength(raw)>limit)throw new Issue('Request too large.',413);body=JSON.parse(raw)}catch(e){if(e instanceof Issue)throw e;throw new Issue('Invalid request.')}
@@ -98,10 +98,10 @@ export function createContentHandler(store,env=process.env){
  };
 }
 
-const emptyInbox=()=>({requests:[],rate:{},daily:{}});
+export const emptyInbox=()=>({requests:[],rate:{},daily:{}});
 const publicAck={accepted:true,message:'Thank you. Your consultation request has been received. The practice team can contact you to arrange an appointment.'};
 const MAX_REQUESTS=1000;
-function preferredDate(value,now){
+export function preferredDate(value,now){
  if(value===null||value===undefined||value==='')return null;
  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))invalid();
  const date=new Date(value+'T00:00:00Z');
@@ -127,6 +127,7 @@ export function createEnquiryHandler(store,env=process.env,clock=()=>Date.now())
    if(!auth||!configured(env))return response({error:'The callback form is temporarily unavailable. Please call the clinic.'},503);
    const body=await requestJson(request,4096);
    if(body.action==='submit'){
+    if(env.RAZORPAY_ENABLED==='true')return response({error:'Please use the paid consultation booking form or contact the clinic.'},503);
     const {value:liveContent}=await read(store,CONTENT,auth,{});
     if(liveContent.acceptRequests===false)return response({error:'Online appointment requests are paused. Please contact the clinic directly.'},503);
     // Honeypot is intentionally acknowledged without storage.
@@ -156,6 +157,7 @@ export function createEnquiryHandler(store,env=process.env,clock=()=>Date.now())
    const requests=await alter(store,INBOX,auth,emptyInbox(),state=>{
     const old=state.requests||[];
     if(!old.some(r=>r.id===body.id))throw new Issue('Request not found.',404);
+    if(body.action==='delete'&&old.find(r=>r.id===body.id)?.payment?.orderId)throw new Issue('Paid booking records must be retained for payment reconciliation.',409);
     const next=body.action==='delete'?old.filter(r=>r.id!==body.id):old.map(r=>r.id===body.id?{...r,status:body.status}:r);
     return {changed:true,value:{...state,requests:next},output:next};
    });

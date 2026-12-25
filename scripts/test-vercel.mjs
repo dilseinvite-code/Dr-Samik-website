@@ -131,11 +131,11 @@ for(const page of [html,detailHtml]){
 }
 const app=await readFile('site/app.js','utf8');
 const bookingCode=app.slice(app.indexOf('function syncBookingMode(){'),app.indexOf('function resetBooking(){'))+
- app.slice(app.indexOf('bookingForm.onsubmit=async e=>{'),app.indexOf("dialog.addEventListener('close'"));
+ app.slice(app.indexOf('bookingForm.onsubmit=async e=>{'),app.indexOf("async function submitPaidBooking()"));
 const opened=[],posted=[],elements=Object.fromEntries(['#bookingConsent','#bookingSubmit','#bookingIntro','#bookingConsentText','#bookingDataNote','#bookingWebsite','#bookingAge','#bookingDate','#bookingConcern'].map(id=>[id,{}]));
 elements['#bookingConsent'].checked=true;elements['#bookingWebsite'].value='';elements['#bookingAge'].value='32';elements['#bookingDate'].value='2026-12-05';elements['#bookingConcern'].value='Procedure consultation';
 const mockBookingForm={reportValidity:()=>true,reset:()=>{}};
-const ctx={settings:{acceptRequests:false,profile:{phone:'+91 98778 58039'}},bookingMode:false,bookingBusy:false,$:id=>elements[id],bookingName:{value:'Test visitor'},bookingPhone:{value:'+1 202 555 0145'},bookingForm:mockBookingForm,bookingMessage:{classList:{add(){},remove(){}}},window:{open:(url)=>opened.push(url)},mediaRequest:async(url,options)=>{posted.push([url,JSON.parse(options.body)]);return{message:'Request received'}}};
+const ctx={settings:{acceptRequests:false,profile:{phone:'+91 98778 58039'}},bookingMode:false,bookingBusy:false,paymentReady:false,paymentConfigError:false,paymentConfigPromise:Promise.resolve(),$:id=>elements[id],bookingName:{value:'Test visitor'},bookingPhone:{value:'+1 202 555 0145'},bookingForm:mockBookingForm,bookingMessage:{classList:{add(){},remove(){}}},window:{open:(url)=>opened.push(url)},mediaRequest:async(url,options)=>{posted.push([url,JSON.parse(options.body)]);return{message:'Request received'}}};
 runInNewContext(bookingCode+'syncBookingMode()',ctx);
 assert.equal(elements['#bookingSubmit'].textContent,'Book Appointment');
 await mockBookingForm.onsubmit({preventDefault(){}});
@@ -211,7 +211,7 @@ assert.match(locationMarkup,/data-book>Book consultation<\/button>/);
 assert.match(style,/\.location-layout\{grid-template-columns:minmax\(0,1fr\);gap:16px\}/);
 const vercelConfig=JSON.parse(await readFile('vercel.json','utf8'));
 const csp=vercelConfig.headers[0].headers.find(h=>h.key==='Content-Security-Policy').value;
-assert.ok(csp.includes('frame-src https://www.google.com https://maps.google.com;'));
+assert.ok(csp.includes('frame-src https://www.google.com https://maps.google.com https://api.razorpay.com https://checkout.razorpay.com;'));
 assert.ok(csp.includes("frame-ancestors 'none';"));
 assert.ok(html.includes('The embedded location map is supplied by Google Maps'));
 const builtHome=await readFile('vercel-public/index.html','utf8');
