@@ -21,6 +21,7 @@ export function createPaymentHandler(store,env=process.env,clientFactory=c=>new 
   if(request.method==='GET'&&path==='config'){if(env.RAZORPAY_ENABLED==='true'&&(!cfg||!auth||!configured(env)))return response({error:'Booking configuration unavailable.'},503);return response({enabled:Boolean(cfg&&auth&&configured(env)),fees:FEES,currency:CURRENCY,...(cfg?{mode:cfg.mode}:{})});}
   if(!cfg||!auth||!configured(env))return response({error:'Online payment is not available yet. Please contact the clinic.'},503);
   if(request.method!=='POST')return response({error:'Method not allowed.'},405);
+  let stage='validation';
   try{
    if(path==='webhook'){
     const raw=await request.text();if(Buffer.byteLength(raw)>65536)throw new Issue('Request too large.',413);
@@ -51,9 +52,11 @@ export function createPaymentHandler(store,env=process.env,clientFactory=c=>new 
     const amount=FEES[body.patientCategory];
     const name=string(body.name,100),contact=phone(body.phone),now=clock(),createdAt=new Date(now).toISOString();
     const age=body.age==null?null:number(body.age,0,120),date=preferredDate(body.preferredDate,now),concern=string(body.concern,200,{multiline:true});
+    stage='storage-read';
     const {value:content}=await read(store,CONTENT,auth,{});if(content.acceptRequests===false)throw new Issue('Appointment requests are paused. Please contact the clinic.',503);
     const addr=request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim()||'',bucket=Math.floor(now/600000),day=createdAt.slice(0,10);
     const rateKey=addr?createHmac('sha256',env.ADMIN_ACCESS_KEY.trim()).update('consultation-rate:'+bucket+':'+addr).digest('hex'):null;
+    stage='booking-reservation';
     const reserved=await alter(store,INBOX,auth,emptyInbox(),current=>{
      const rows=current.requests||[], existing=rows.find(r=>r.id===body.requestId);
      if(existing){if(!existing.payment||existing.payment.mode!==cfg.mode||existing.patientCategory!==body.patientCategory||existing.consultationType!==body.consultationType)throw new Issue('Invalid request.',409);return {changed:false,output:{row:existing,created:false}};}
@@ -67,8 +70,10 @@ export function createPaymentHandler(store,env=process.env,clientFactory=c=>new 
     const {row:state,created}=reserved;
     if(state.payment.orderId){if(state.payment.status==='Paid')return response(publicState(state));return response({requestId:state.id,orderId:state.payment.orderId,keyId:cfg.key,amount:state.payment.amount,currency:CURRENCY});}
     if(!created)throw new Issue('Your booking is being prepared. Please contact the clinic before retrying.',409);
+    stage='gateway-order';
     const client=clientFactory(cfg);const order=await client.orders.create({amount,currency:CURRENCY,receipt:body.requestId});
     if(!ORDER.test(order.id||'')||order.amount!==amount||order.currency!==CURRENCY)throw new Error('Invalid order response');
+    stage='order-storage';
     await alter(store,INBOX,auth,emptyInbox(),current=>{
      const row=(current.requests||[]).find(r=>r.id===body.requestId);if(!row||row.payment.orderId)throw new Issue('Booking state changed. Please contact the clinic.',409);
      const requests=current.requests.map(r=>r.id===row.id?{...r,payment:{...r.payment,status:'Pending',orderId:order.id}}:r);return {changed:true,value:{...current,requests},output:true};
@@ -89,6 +94,19 @@ export function createPaymentHandler(store,env=process.env,clientFactory=c=>new 
     });return response({requestId:row.id,paymentStatus:'Paid',appointmentStatus:row.status,message});
    }
    return response({error:'Not found.'},404);
-  }catch(e){if(e instanceof Issue)return response({error:e.message},e.status);console.error('Payment service error:',e?.name||'Error');return response({error:'Unable to complete the payment step. Please contact the clinic before trying again.'},503)}
+  }catch(e){
+   if(e instanceof Issue){console.warn('Payment request rejected:',path,stage,e.status);return response({error:e.message},e.status);}
+   const providerStatus=Number(e?.statusCode||e?.response?.status)||0;
+   console.error('Payment service error:',path,stage,providerStatus);
+   let error='Unable to complete the payment step. Please contact the clinic before trying again.';
+   if(path==='start'){
+    if(stage==='gateway-order'&&(providerStatus===401||providerStatus===403))error='The payment gateway rejected the clinic account credentials or permissions. Please contact the clinic.';
+    else if(stage==='gateway-order'&&providerStatus===400)error='The payment gateway rejected the order. Please contact the clinic to check its gateway settings.';
+    else if(stage==='gateway-order')error='The payment gateway did not return a valid order. Please contact the clinic before trying again.';
+    else if(stage==='storage-read'||stage==='booking-reservation')error='The appointment system could not prepare the booking. Please contact the clinic.';
+    else if(stage==='order-storage')error='The order could not be recorded. Please contact the clinic before trying again.';
+   }
+   return response({error},503);
+  }
  };
 }
