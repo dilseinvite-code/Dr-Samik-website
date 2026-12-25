@@ -385,12 +385,20 @@ function loadPaymentCheckout(){
  }).catch(error=>{checkoutScriptPromise=null;throw error});
  return checkoutScriptPromise;
 }
-function paymentRequest(op,payload){
- return mediaRequest('/api/payments?op='+op,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(25000)});
+async function paymentRequest(op,payload){
+ const result=await fetch('/api/payments?op='+op,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(25000)});
+ const data=await result.json();
+ if(!result.ok){
+  const error=new Error('Payment request failed');error.httpStatus=result.status;
+  // Only show messages returned by our own payment endpoint. Never display raw provider responses.
+  if(typeof data.error==='string'&&data.error.length<=250)error.publicMessage=data.error;
+  throw error;
+ }
+ return data;
 }
 async function submitPaidBooking(){
  const button=$('#bookingSubmit'),requestId=crypto.randomUUID();bookingBusy=true;button.disabled=true;button.textContent='Preparing secure payment…';bookingMessage.hidden=true;
- let orderRequested=false,settled=false,verifying=false,failed=false;
+ let orderRequested=false,orderReady=false,settled=false,verifying=false,failed=false;
  const show=(text,error=false)=>{bookingMessage.textContent=text;bookingMessage.classList.toggle('booking-error',error);bookingMessage.hidden=false};
  const finish=(text,error=false,retry=false)=>{
   if(settled)return;settled=true;show(text,error);
@@ -407,6 +415,7 @@ async function submitPaidBooking(){
   const order=await paymentRequest('start',payload);
   if(order.paymentStatus==='Paid'){finish(order.message+' Reference: '+requestId);return;}
   if(!order.orderId||!order.keyId)throw new Error('Missing payment order');
+  orderReady=true;
   const checkout=new window.Razorpay({key:order.keyId,order_id:order.orderId,amount:order.amount,currency:order.currency,name:'Dr. Samik Sharma',description:'Consultation request',theme:{color:'#781d3c'},modal:{ondismiss:()=>{
    if(verifying)return;
    finish((failed?'Payment attempt was unsuccessful. ':'Payment was not confirmed. ')+'Please contact the clinic before trying again. Reference: '+requestId,true);
@@ -422,9 +431,11 @@ async function submitPaidBooking(){
   // Razorpay iframe cannot appear above it and the surrounding page is inert.
   dialog.close();
   checkout.open();
- }catch{
+ }catch(error){
   if(!orderRequested)finish('Unable to load secure checkout. Please check your connection and try again, or contact the clinic.',true,true);
-  else finish('The payment could not be confirmed. Please contact the clinic before trying again. Reference: '+requestId,true);
+  else if(!orderReady&&error.publicMessage)finish(error.publicMessage+' Reference: '+requestId,true,error.httpStatus===400);
+  else if(orderReady)finish('A payment order was prepared, but checkout could not open. Please contact the clinic before trying again. Reference: '+requestId,true);
+  else finish('Could not receive a response while preparing your payment. Please contact the clinic before trying again. Reference: '+requestId,true);
  }
 }
 dialog.addEventListener('cancel',event=>{if(bookingBusy)event.preventDefault()});
