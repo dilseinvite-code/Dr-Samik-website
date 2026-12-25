@@ -131,7 +131,7 @@ for(const page of [html,detailHtml]){
 }
 const app=await readFile('site/app.js','utf8');
 const bookingCode=app.slice(app.indexOf('function syncBookingMode(){'),app.indexOf('function resetBooking(){'))+
- app.slice(app.indexOf('bookingForm.onsubmit=async e=>{'),app.indexOf("async function submitPaidBooking()"));
+ app.slice(app.indexOf('bookingForm.onsubmit=async e=>{'),app.indexOf("async function submitPaidBooking("));
 const opened=[],posted=[],elements=Object.fromEntries(['#bookingConsent','#bookingSubmit','#bookingIntro','#bookingConsentText','#bookingDataNote','#bookingWebsite','#bookingAge','#bookingDate','#bookingConcern'].map(id=>[id,{}]));
 elements['#bookingConsent'].checked=true;elements['#bookingWebsite'].value='';elements['#bookingAge'].value='32';elements['#bookingDate'].value='2026-12-05';elements['#bookingConcern'].value='Procedure consultation';
 const mockBookingForm={reportValidity:()=>true,reset:()=>{}};
@@ -153,7 +153,7 @@ const adminCode=await readFile('site/admin.js','utf8');
 const adminFields=Object.fromEntries(['#adAppointmentTable','#adAppointmentSearch','#adAppointmentFilter','#adEnquiryDetail','#adCloseDetail','#adSaveStatus','#adDeleteRequest'].map(id=>[id,{}]));
 adminFields['#adEnquiryDetail'].scrollIntoView=()=>{};
 const safeEscape=value=>String(value??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const adminContext={appointmentRows:[{...rows[0],concern:'A brief <example>'}],selectedEnquiryId:rows[0].id,$:id=>adminFields[id],esc:safeEscape,appointmentDate:()=> '1 Dec 2026',preferredAppointmentDate:value=>value||'Not specified',allStatuses:['New'],adSelect:()=>'',adLink:()=>'',adButton:()=>''};
+const adminContext={activeAdminPage:'pending-payments',paidAppointments:()=>[],unpaidAppointments:()=>adminContext.appointmentRows,appointmentRows:[{...rows[0],concern:'A brief <example>'}],selectedEnquiryId:rows[0].id,$:id=>adminFields[id],esc:safeEscape,appointmentDate:()=> '1 Dec 2026',preferredAppointmentDate:value=>value||'Not specified',allStatuses:['New'],adSelect:()=>'',adLink:()=>'',adButton:()=>''};
 runInNewContext(adminCode.slice(adminCode.indexOf('function bindAppointments(){'),adminCode.indexOf('function homepageMarkup(){'))+'bindAppointments()',adminContext);
 const adminDetail=adminFields['#adEnquiryDetail'].innerHTML;
 for(const field of ['Patient age','32','2026-12-05','A brief &lt;example&gt;','+1 202 555 0145'])assert.ok(adminDetail.includes(field));

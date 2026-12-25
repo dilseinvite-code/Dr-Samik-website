@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 import {createHash,createHmac,randomUUID} from 'node:crypto';
 import {createPaymentHandler} from '../deployment/payment-service.mjs';
 import {createEnquiryHandler} from '../deployment/site-service.mjs';
+import {sessionHandler} from '../deployment/admin-session.mjs';
 class Store{
  constructor(){this.files=new Map()}
  async get(path){const v=this.files.get(path);return v?{statusCode:200,stream:new Response(v.text).body,blob:{etag:v.etag}}:null}
  async put(path,text,{allowOverwrite=false,ifMatch}){const old=this.files.get(path);if(old&&!allowOverwrite||ifMatch&&old?.etag!==ifMatch)throw Error('conflict');const etag=createHash('sha256').update(text).digest('hex');this.files.set(path,{text,etag});return {etag}}
 }
 const store=new Store(),env={ADMIN_ACCESS_KEY:'a'.repeat(64),BLOB_READ_WRITE_TOKEN:'test',RAZORPAY_MODE:'test',RAZORPAY_ENABLED:'true',RAZORPAY_KEY_ID:'rzp_test_example',RAZORPAY_KEY_SECRET:'key_secret_only_for_tests',RAZORPAY_WEBHOOK_SECRET:'webhook_only_for_tests'};
-let created=0,payment={id:'pay_valid',order_id:'order_abc123',amount:100000,currency:'INR',status:'captured'};
-const gateway=()=>({orders:{create:async o=>{created++;assert.ok([100000,250000].includes(o.amount));await new Promise(r=>setTimeout(r,10));return{id:'order_abc123',amount:o.amount,currency:o.currency}}},payments:{fetch:async()=>payment}});
+let created=0,lastOrder,history=[],payment={id:'pay_valid',order_id:'order_abc123',amount:100000,currency:'INR',status:'captured'};
+const gateway=()=>({orders:{create:async o=>{created++;assert.ok([100000,250000].includes(o.amount));await new Promise(r=>setTimeout(r,10));lastOrder={id:'order_abc123',amount:o.amount,currency:o.currency,receipt:o.receipt,status:'created',amount_paid:0,amount_due:o.amount};return lastOrder},fetch:async()=>lastOrder,fetchPayments:async()=>({items:history})},payments:{fetch:async()=>payment}});
 const now=()=>Date.parse('2026-12-25T10:00:00Z'),handler=createPaymentHandler(store,env,gateway,now),enquiries=createEnquiryHandler(store,env,now),origin='https://preview.example';
 const req=(path,data,headers={})=>new Request(origin+'/api/payments?op='+path,{method:'POST',headers:{origin,'sec-fetch-site':'same-origin','content-type':'application/json',...headers},body:JSON.stringify(data)});
 const info={requestId:randomUUID(),name:'Test Patient',phone:'+91 98765 43210',age:30,preferredDate:'2026-12-26',concern:'Consultation',consent:true,website:'',consultationType:'online',patientCategory:'indian'};
@@ -24,12 +25,29 @@ const [first,second]=await Promise.all([handler(req('start',info)),handler(req('
 assert.deepEqual([first.status,second.status].sort(),[200,409]);assert.equal(created,1);
 const start=await (first.status===200?first:second).json();assert.equal(start.amount,100000);assert.equal(start.orderId,'order_abc123');
 assert.equal((await handler(req('start',info))).status,200);assert.equal(created,1);
+assert.equal((await (await handler(req('status',{requestId:info.requestId}))).json()).appointmentStatus,'Awaiting payment');
+assert.equal((await handler(req('resume',{requestId:info.requestId,phone:'+91 1111111112'}))).status,404);
+const resume={requestId:info.requestId,phone:info.phone};
+const login=await sessionHandler(new Request(origin+'/api/admin-session',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({action:'login',key:env.ADMIN_ACCESS_KEY})}),env);
+const cookie=login.headers.get('set-cookie').split(';')[0];
+const schedule=()=>enquiries(new Request(origin+'/api/enquiries',{method:'POST',headers:{origin,'content-type':'application/json',cookie},body:JSON.stringify({action:'status',id:info.requestId,status:'Scheduled'})}));
+assert.equal((await schedule()).status,409);
+const retried=await handler(req('resume',resume));assert.equal(retried.status,200);assert.equal((await retried.json()).orderId,start.orderId);assert.equal(created,1);
+history=[{...payment,status:'failed'}];
+assert.equal((await handler(req('resume',resume))).status,200);
+assert.equal((await (await handler(req('status',{requestId:info.requestId}))).json()).paymentStatus,'Failed');
+history=[{...payment,status:'authorized'}];
+assert.equal((await handler(req('resume',resume))).status,409);assert.equal(created,1);
+history=[];
+
 assert.equal((await handler(req('verify',{requestId:info.requestId,paymentId:'pay_valid',signature:'0'.repeat(64)}))).status,400);
 const signature=createHmac('sha256',env.RAZORPAY_KEY_SECRET).update('order_abc123|pay_valid').digest('hex');
 payment={...payment,amount:99999};assert.equal((await handler(req('verify',{requestId:info.requestId,paymentId:'pay_valid',signature}))).status,400);
 payment={...payment,amount:100000,status:'authorized'};assert.equal((await handler(req('verify',{requestId:info.requestId,paymentId:'pay_valid',signature}))).status,202);
 payment={...payment,status:'captured'};assert.equal((await handler(req('verify',{requestId:info.requestId,paymentId:'pay_valid',signature}))).status,200);
 assert.equal((await (await handler(req('status',{requestId:info.requestId}))).json()).paymentStatus,'Paid');
+assert.equal((await schedule()).status,200);
+assert.equal((await (await handler(req('resume',resume))).json()).paymentStatus,'Paid');assert.equal(created,1);
 const payload=JSON.stringify({event:'payment.captured',payload:{payment:{entity:payment}}});
 const whsig=createHmac('sha256',env.RAZORPAY_WEBHOOK_SECRET).update(payload).digest('hex');
 const webhook=sig=>new Request(origin+'/api/payments?op=webhook',{method:'POST',headers:{'x-razorpay-signature':sig,'content-type':'application/json'},body:payload});
@@ -48,4 +66,4 @@ assert.equal((await (await webhookHandler(req('status',{requestId:webhookInfo.re
 const invalidPayload=JSON.stringify({event:'payment.captured',payload:{payment:{entity:{...payment,amount:1}}}});
 const invalidSignature=createHmac('sha256',env.RAZORPAY_WEBHOOK_SECRET).update(invalidPayload).digest('hex');
 assert.equal((await webhookHandler(new Request(origin+'/api/payments?op=webhook',{method:'POST',headers:{'x-razorpay-signature':invalidSignature},body:invalidPayload}))).status,400);
-console.log('Payment checks passed: category fees, mode guard, origin, consent, concurrency, signature, capture, duplicates and webhook.');
+console.log('Payment checks passed: secure resume, unpaid scheduling blocked, category fees, mode guard, origin, consent, concurrency, signature, capture, duplicates and webhook.');

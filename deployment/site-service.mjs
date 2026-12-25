@@ -157,7 +157,10 @@ export function createEnquiryHandler(store,env=process.env,clock=()=>Date.now())
    const requests=await alter(store,INBOX,auth,emptyInbox(),state=>{
     const old=state.requests||[];
     if(!old.some(r=>r.id===body.id))throw new Issue('Request not found.',404);
-    if(body.action==='delete'&&old.find(r=>r.id===body.id)?.payment?.orderId)throw new Issue('Paid booking records must be retained for payment reconciliation.',409);
+    const target=old.find(r=>r.id===body.id);
+    const verified=target.payment?.status==='Paid'&&target.payment?.orderId&&target.payment?.paymentId&&(env.VERCEL_ENV!=='production'||target.payment.mode==='live');
+    if(body.action==='status'&&['Scheduled','Completed'].includes(body.status)&&!verified)throw new Issue('Payment must be verified before scheduling or completing an appointment.',409);
+    if(body.action==='delete'&&target.payment)throw new Issue('Payment records must be retained for payment reconciliation.',409);
     const next=body.action==='delete'?old.filter(r=>r.id!==body.id):old.map(r=>r.id===body.id?{...r,status:body.status}:r);
     return {changed:true,value:{...state,requests:next},output:next};
    });
