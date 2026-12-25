@@ -34,4 +34,13 @@ const webhook=sig=>new Request(origin+'/api/payments?op=webhook',{method:'POST',
 assert.equal((await handler(webhook('wrong'))).status,401);assert.equal((await handler(webhook(whsig))).status,200);assert.equal((await handler(webhook(whsig))).status,200);
 assert.equal((await handler(req('start',{...info,requestId:randomUUID()}))).status,409);
 const unauthorized=await enquiries(new Request(origin+'/api/enquiries'));assert.equal(unauthorized.status,401);
+const freeAttempt=await enquiries(new Request(origin+'/api/enquiries',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({action:'submit'})}));assert.equal(freeAttempt.status,503);
+// The browser may close immediately after payment; a webhook must still record it.
+const webhookStore=new Store(),webhookHandler=createPaymentHandler(webhookStore,env,gateway,now),webhookInfo={...info,requestId:randomUUID(),phone:'+91 98765 43211',consultationType:'clinic'};
+assert.equal((await webhookHandler(req('start',webhookInfo))).status,200);
+assert.equal((await webhookHandler(webhook(whsig))).status,200);
+assert.equal((await (await webhookHandler(req('status',{requestId:webhookInfo.requestId}))).json()).paymentStatus,'Paid');
+const invalidPayload=JSON.stringify({event:'payment.captured',payload:{payment:{entity:{...payment,amount:1}}}});
+const invalidSignature=createHmac('sha256',env.RAZORPAY_WEBHOOK_SECRET).update(invalidPayload).digest('hex');
+assert.equal((await webhookHandler(new Request(origin+'/api/payments?op=webhook',{method:'POST',headers:{'x-razorpay-signature':invalidSignature},body:invalidPayload}))).status,400);
 console.log('Payment checks passed: fixed amount, mode guard, origin, consent, concurrency, signature, capture, duplicates and webhook.');
