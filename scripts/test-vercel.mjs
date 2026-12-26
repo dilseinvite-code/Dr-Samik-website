@@ -130,12 +130,28 @@ for(const page of [html,detailHtml]){
  assert.match(page,/<a id="bookingChat"[^>]*href="https:\/\/wa\.me\/919877858039"[^>]*data-clinic-whatsapp[^>]*target="_blank"[^>]*>.*Chat on WhatsApp<\/a>/);
 }
 const app=await readFile('site/app.js','utf8');
+// Phone viewport changes (including keyboard opening) must resize the booking
+// without altering the payment flow or allowing inputs to autofocus on open.
+for(const page of [html,detailHtml])assert.match(page,/<div class="booking-heading">[\s\S]*?booking-close[\s\S]*?bookingTitle[\s\S]*?<form id="bookingForm"/);
+const viewportVars=new Map(),mobileFocus=[];
+const viewportCtx={dialog:{open:false,scrollTop:90,showModal(){this.open=true},style:{setProperty:(k,v)=>viewportVars.set(k,v),removeProperty:k=>viewportVars.delete(k)},querySelector:()=>({focus:opts=>mobileFocus.push(opts)})},window:{matchMedia:()=>({matches:true,addEventListener(){}}),visualViewport:{height:740,offsetTop:0,addEventListener(){}},addEventListener(){}}};
+runInNewContext(app.slice(app.indexOf('const bookingCompactViewport='),app.indexOf('function openBooking('))+'showBookingDialog(true)',viewportCtx);
+assert.equal(viewportCtx.dialog.scrollTop,0);
+assert.equal(viewportVars.get('--booking-viewport-height'),'740px');
+assert.equal(mobileFocus[0].preventScroll,true);
+viewportCtx.window.visualViewport.height=420;viewportCtx.window.visualViewport.offsetTop=65;
+runInNewContext('syncBookingViewport()',viewportCtx);
+assert.equal(viewportVars.get('--booking-viewport-height'),'420px');
+assert.equal(viewportVars.get('--booking-viewport-top'),'65px');
+viewportCtx.dialog.open=false;
+runInNewContext('syncBookingViewport()',viewportCtx);
+assert.equal(viewportVars.size,0);
 const bookingCode=app.slice(app.indexOf('function syncBookingMode(){'),app.indexOf('function resetBooking(){'))+
  app.slice(app.indexOf('bookingForm.onsubmit=async e=>{'),app.indexOf("async function submitPaidBooking("));
 const opened=[],posted=[],elements=Object.fromEntries(['#bookingConsent','#bookingSubmit','#bookingIntro','#bookingConsentText','#bookingDataNote','#bookingWebsite','#bookingAge','#bookingDate','#bookingConcern'].map(id=>[id,{}]));
 elements['#bookingConsent'].checked=true;elements['#bookingWebsite'].value='';elements['#bookingAge'].value='32';elements['#bookingDate'].value='2026-12-05';elements['#bookingConcern'].value='Procedure consultation';
 const mockBookingForm={reportValidity:()=>true,reset:()=>{}};
-const ctx={settings:{acceptRequests:false,profile:{phone:'+91 98778 58039'}},bookingMode:false,bookingBusy:false,paymentReady:false,paymentConfigError:false,paymentConfigPromise:Promise.resolve(),$:id=>elements[id],bookingName:{value:'Test visitor'},bookingPhone:{value:'+1 202 555 0145'},bookingForm:mockBookingForm,bookingMessage:{classList:{add(){},remove(){}}},window:{open:(url)=>opened.push(url)},mediaRequest:async(url,options)=>{posted.push([url,JSON.parse(options.body)]);return{message:'Request received'}}};
+const ctx={bookingCompactViewport:{matches:false},settings:{acceptRequests:false,profile:{phone:'+91 98778 58039'}},bookingMode:false,bookingBusy:false,paymentReady:false,paymentConfigError:false,paymentConfigPromise:Promise.resolve(),$:id=>elements[id],bookingName:{value:'Test visitor'},bookingPhone:{value:'+1 202 555 0145'},bookingForm:mockBookingForm,bookingMessage:{classList:{add(){},remove(){}}},window:{open:(url)=>opened.push(url)},mediaRequest:async(url,options)=>{posted.push([url,JSON.parse(options.body)]);return{message:'Request received'}}};
 runInNewContext(bookingCode+'syncBookingMode()',ctx);
 assert.equal(elements['#bookingSubmit'].textContent,'Book Appointment');
 await mockBookingForm.onsubmit({preventDefault(){}});

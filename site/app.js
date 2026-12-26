@@ -334,11 +334,33 @@ function bookingToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/K
 function resetBooking(){
  bookingForm.reset();bookingName.setCustomValidity('');bookingPhone.setCustomValidity('');$('#bookingConcern').setCustomValidity('');$('#bookingDate').min=bookingToday();bookingMessage.textContent='';bookingMessage.hidden=true;bookingMessage.classList.remove('booking-error');$('#bookingSubmit').hidden=false;syncBookingMode();
 }
+// Keep the native booking dialog inside the visible phone viewport, including
+// when the on-screen keyboard reduces or shifts that viewport.
+const bookingCompactViewport=window.matchMedia('(max-width: 760px), (max-width: 1000px) and (max-height: 500px) and (orientation: landscape)');
+function syncBookingViewport(){
+ if(!dialog.open||!bookingCompactViewport.matches||!window.visualViewport){
+  dialog.style.removeProperty('--booking-viewport-height');
+  dialog.style.removeProperty('--booking-viewport-top');return;
+ }
+ const viewport=window.visualViewport;
+ dialog.style.setProperty('--booking-viewport-height',Math.round(viewport.height)+'px');
+ dialog.style.setProperty('--booking-viewport-top',Math.max(0,Math.round(viewport.offsetTop))+'px');
+}
+function showBookingDialog(fresh=false){
+ if(!dialog.open)dialog.showModal();
+ syncBookingViewport();
+ if(fresh)dialog.scrollTop=0;
+ if(bookingCompactViewport.matches)dialog.querySelector('.booking-close').focus({preventScroll:true});
+}
+window.visualViewport?.addEventListener('resize',syncBookingViewport);
+window.visualViewport?.addEventListener('scroll',syncBookingViewport);
+window.addEventListener('resize',syncBookingViewport);
+bookingCompactViewport.addEventListener?.('change',syncBookingViewport);
 function openBooking(auto=false){
  if(!siteReady||dialog.open||bookingBusy||routeView==='admin')return;
  clearTimeout(bookingAutoTimer);bookingAutoTimer=null;bookingPresented=true;
- resetBooking();dialog.showModal();
- if(auto)dialog.querySelector('.booking-close').focus({preventScroll:true});else bookingName.focus({preventScroll:true});
+ resetBooking();showBookingDialog(true);
+ if(auto||bookingCompactViewport.matches)dialog.querySelector('.booking-close').focus({preventScroll:true});else bookingName.focus({preventScroll:true});
 }
 function scheduleBookingPopup(){
  if(!siteReady||!settings.popupEnabled||bookingPresented||bookingAutoTimer!==null||routeView==='admin'||document.hidden)return;
@@ -361,6 +383,7 @@ bookingForm.onsubmit=async e=>{
  if(!name){bookingName.setCustomValidity('Please enter your full name.');bookingName.reportValidity();return;}
  if(!/^\+?[0-9 ()-]+$/.test(number)||digits.length<7||digits.length>15||/^([0-9])\1+$/.test(digits)){bookingPhone.setCustomValidity('Please enter a valid contact number.');bookingPhone.reportValidity();return;}
  if(!bookingForm.reportValidity())return;
+ if(bookingCompactViewport.matches&&bookingForm.contains(document.activeElement))document.activeElement.blur();
  if(paymentReady){await submitPaidBooking();return;}
  const concern=$('#bookingConcern').value.trim();
  if(!concern){$('#bookingConcern').setCustomValidity('Please enter a brief consultation concern.');$('#bookingConcern').reportValidity();return;}
@@ -409,7 +432,7 @@ async function submitPaidBooking(){
  const remember=id=>{try{if(id)sessionStorage.setItem('samik-payment-reference',id);else sessionStorage.removeItem('samik-payment-reference')}catch{}};
  const finish=(text,error=false,retry=false,paid=false)=>{
   if(settled)return;settled=true;show(text,error);
-  if(!dialog.open)dialog.showModal();
+  if(!dialog.open)showBookingDialog();
   bookingBusy=false;button.disabled=!bookingMode;button.hidden=!retry;if(paid)remember(null);
   if(retry){button.textContent='Check & retry booking';}
   bookingMessage.scrollIntoView({block:'nearest'});
@@ -417,7 +440,7 @@ async function submitPaidBooking(){
  const dismiss=async()=>{
   if(settled||verifying||closing)return;closing=true;
   show('Checking payment status…');
-  if(!dialog.open)dialog.showModal();
+  if(!dialog.open)showBookingDialog();
   try{
    const state=await paymentRequest('cancel',{requestId,phone});
    if(verifying)return;
@@ -448,7 +471,7 @@ async function submitPaidBooking(){
   orderReady=true;
   const checkout=new window.Razorpay({key:order.keyId,order_id:order.orderId,amount:order.amount,currency:order.currency,name:'Dr. Samik Sharma',description:'Consultation request',theme:{color:'#781d3c'},retry:{enabled:false},modal:{ondismiss:dismiss},handler:async result=>{
    if(settled||verifying)return;verifying=true;
-   show('Checking your payment. Please do not pay again.');if(!dialog.open)dialog.showModal();
+   show('Checking your payment. Please do not pay again.');if(!dialog.open)showBookingDialog();
    try{const verified=await paymentRequest('verify',{requestId,paymentId:result.razorpay_payment_id,signature:result.razorpay_signature});finish(verified.message,false,false,verified.paymentStatus==='Paid');}
    catch{finish('Payment could not be confirmed yet. Do not pay again; contact the clinic.',true)}
   }});
@@ -463,8 +486,8 @@ async function submitPaidBooking(){
 }
 dialog.addEventListener('cancel',event=>{if(bookingBusy)event.preventDefault()});
 dialog.querySelector('.booking-close').addEventListener('click',event=>{if(bookingBusy)event.preventDefault()});
-dialog.addEventListener('close',()=>{if(!bookingBusy&&!dialog.open)resetBooking()});
-dialog.onclick=e=>{if(e.target===dialog&&!bookingBusy)dialog.close()};
+dialog.addEventListener('close',()=>{syncBookingViewport();if(!bookingBusy&&!dialog.open)resetBooking()});
+dialog.onclick=e=>{if(e.target===dialog&&!bookingBusy&&!bookingCompactViewport.matches)dialog.close()};
 $('#privacyLink').onclick=e=>{e.preventDefault();$('#privacyDialog').showModal();};
 $('#bookingPrivacy').onclick=e=>{e.preventDefault();$('#privacyDialog').showModal();};
 $('#currentYear').textContent=String(new Date().getFullYear());

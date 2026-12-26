@@ -1097,3 +1097,59 @@ body.admin-mode .floating-whatsapp,body:has(dialog[open]) .floating-whatsapp{dis
 }
 
 @media(max-width:760px){.cinematic-hero .hero-image[data-photo="2"]{background-position:center 28%;}.cinematic-hero .hero-image[data-photo="2"] video{object-position:center 28%}}
+
+/* Mobile consultation checkout: one scroll surface, always-visible close,
+   safe-area spacing, and keyboard-aware height without changing desktop. */
+.booking-heading{display:contents}
+@media(max-width:760px), (max-width:1000px) and (max-height:500px) and (orientation:landscape){
+ #bookingDialog[open]{
+  position:fixed;inset:var(--booking-viewport-top,0px) 0 auto;animation:none;
+  box-sizing:border-box;margin:0;border:0;border-radius:0;
+  width:100%;max-width:100%;height:100vh;height:var(--booking-viewport-height,100dvh);max-height:none;
+  padding:0 max(16px,env(safe-area-inset-right,0px)) max(20px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+  overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:auto;
+  scroll-padding-top:calc(110px + env(safe-area-inset-top,0px));scroll-padding-bottom:24px;
+ }
+ #bookingDialog .booking-heading{
+  display:block;position:sticky;top:0;z-index:5;
+  background:#fff;border-bottom:1px solid #ece5e8;
+  padding:calc(14px + env(safe-area-inset-top,0px)) 0 14px;margin-bottom:14px;
+ }
+ #bookingDialog .booking-heading>form{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:0;margin:0}
+ #bookingDialog .booking-close{position:static;min-width:44px;width:44px;height:44px;padding:0}
+ #bookingDialog .booking-header{padding-right:52px;margin:0;gap:10px}
+ #bookingDialog .booking-header>div{min-width:0}
+ #bookingDialog .booking-header h2{font-size:clamp(24px,6vw,30px);line-height:1.15}
+ #bookingDialog .booking-subtitle{font-size:13px;line-height:1.4;margin-top:4px}
+ #bookingForm{min-width:0;max-width:100%}
+ #bookingForm label{font-size:14px;margin:14px 0 7px;line-height:1.4}
+ #bookingForm .booking-input,#bookingForm .booking-field-row>div{min-width:0;max-width:100%}
+ #bookingForm .booking-input input,#bookingForm #bookingConcern,#paidBookingFields select{
+  box-sizing:border-box;min-width:0;max-width:100%;font-size:16px;line-height:1.45;
+ }
+ #bookingForm .booking-input input,#paidBookingFields select{min-height:50px}
+ #paidBookingFields select{width:100%;padding:10px 28px 10px 12px}
+ #bookingForm #bookingDate{width:100%;min-width:0;max-width:100%}
+ #bookingForm #bookingDate::-webkit-date-and-time-value{text-align:left;min-height:1.4em}
+ #bookingForm #bookingConcern{min-height:100px;resize:vertical}
+ #bookingForm .booking-fee{padding:12px 14px;margin:12px 0 8px;background:#f6e9ee;border:1px solid #ebd4df;border-radius:10px;font-size:16px;font-weight:700;line-height:1.4}
+ #bookingForm .booking-hint,#bookingForm .booking-preview{font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+ #bookingForm .booking-consent{font-size:13px;line-height:1.5;padding:9px 0;min-height:44px}
+ #bookingForm .booking-consent input{width:22px;height:22px}
+ #bookingForm .booking-actions{gap:10px;margin-top:12px}
+ #bookingForm .booking-actions .booking-submit,#bookingForm .booking-chat{
+  min-height:54px;max-width:100%;font-size:16px;white-space:normal;text-align:center;line-height:1.35;padding:12px 14px;
+ }
+ #bookingMessage{font-size:14px;line-height:1.5;overflow-wrap:anywhere;scroll-margin:12px 0}
+ #bookingDialog .booking-phone a{min-height:44px;display:flex;align-items:center;justify-content:center}
+}
+@media(max-width:400px){
+ #bookingForm .booking-field-row{grid-template-columns:minmax(0,1fr);gap:0}
+ #bookingForm .booking-field-row .optional-label{display:inline}
+}
+@media(max-height:500px) and (orientation:landscape) and (max-width:1000px){
+ #bookingDialog[open]{scroll-padding-top:calc(88px + env(safe-area-inset-top,0px))}
+ #bookingDialog .booking-heading{padding-block:calc(8px + env(safe-area-inset-top,0px)) 8px}
+ #bookingDialog .booking-header h2{font-size:24px}
+ #bookingDialog .booking-heading>form{top:calc(4px + env(safe-area-inset-top,0px))}
+}
