@@ -365,8 +365,10 @@ console.log('Passed Vercel build, fail-closed admin session, forged credentials,
 // Authentic practice film and the editorial gallery ship together with their poster fallbacks.
 const motionCode=await readFile('site/practice-motion.js','utf8');
 assert.match(html,/<video id="heroFilm" muted loop playsinline preload="none"/);
-assert.match(html,/<video id="heroFilmReconstructive" muted loop playsinline preload="none"[^>]*data-src="assets\/practice-surgeon\.mp4"/);
+assert.match(html,/<video id="heroFilmReconstructive" muted loop playsinline preload="none"[^>]*data-src="assets\/practice-nzapscon-2025\.mp4"/);
 assert.match(html,/class="hero-image chosen" data-photo="3"/);
+assert.match(html,/<video id="heroFilmBody"[^>]*data-src="assets\/practice-surgeon\.mp4"/);
+for(const asset of ['practice-nzapscon-2025.mp4','practice-nzapscon-2025.webp']){const media=await readFile('site/assets/'+asset);assert.ok(media.length<800_000);assert.ok(media.equals(await readFile('vercel-public/assets/'+asset)));}
 assert.match(app,/feature:3,interval:10/);
 const heroOrderCode=app.slice(app.indexOf('const heroOrder='),app.indexOf('const journeyStages='));
 assert.equal(runInNewContext(heroOrderCode+'heroOrder.join(",")'), '3,0,1,2');

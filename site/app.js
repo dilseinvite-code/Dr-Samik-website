@@ -47,7 +47,7 @@ const defaultSettings={title:'The precision\nbehind\nevery procedure.',copy:'Pla
 const features=[
  {category:'Face',id:'rhinoplasty',photo:'practice-team.webp',action:'Explore rhinoplasty',inset:'clinical-rhinoplasty.webp',alt:'Illustrative rhinoplasty consultation and nasal profile assessment'},
  {category:'Body',id:'liposuction',photo:'practice-surgeon.webp',title:'Shape with\ncare and\nconsideration.',copy:'Explore individualised options for body contouring and aesthetic surgery.',action:'Explore liposuction',inset:'clinical-liposuction.webp',alt:'Illustrative body-contouring consultation with an anatomical model'},
- {category:'Reconstructive',id:'burns-reconstruction',photo:'practice-theatre-detail.webp',title:'Restore\nform and\nfunction.',copy:'An individual approach to reconstruction, recovery and restoring function.',action:'Explore reconstruction',inset:'clinical-burn-reconstruction.webp',alt:'Illustrative assessment of healed burn scarring and forearm movement'},
+ {category:'Reconstructive',id:'burns-reconstruction',photo:'practice-nzapscon-2025.webp',title:'Restore\nform and\nfunction.',copy:'An individual approach to reconstruction, recovery and restoring function.',action:'Explore reconstruction',inset:'clinical-burn-reconstruction.webp',alt:'Illustrative assessment of healed burn scarring and forearm movement'},
  {category:'Hair & skin',id:'hair-transplant',photo:'practice-formal.webp',title:'Personalised\ncare for\nhair & skin.',copy:'Explore options for hair restoration and skin concerns with your surgeon.',action:'Explore hair restoration',inset:'clinical-fue.webp',alt:'Illustrative scalp and hairline assessment for FUE hair restoration'}
 ];
 // Display order is separate from stable specialty IDs used by saved admin content.

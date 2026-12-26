@@ -30,6 +30,7 @@ const builtInMedia=[
  ["catalogue-laser-resurfacing.webp", "Laser resurfacing — AI illustration", "Procedure", "Hair & skin"],
  ['approved-hairline-planning.webp','Real hairline planning (technique unconfirmed)','Clinical','Hair & skin'],
  ['approved-chest-planning.webp','Gynecomastia planning — source-labelled','Clinical','Body'],
+ ['practice-nzapscon-2025.webp','Dr. Sharma presenting at NZAPSCON 2025','Profile','Practice gallery'],
  ['practice-congress.webp','Dr. Sharma at NZAPSCON 2026','Profile','Practice gallery'],
  ['practice-professional.webp','Dr. Sharma — professional portrait','Profile','Doctor portrait'],
  ['practice-formal.webp','Doctor formal portrait','Profile','Doctor portrait'],
