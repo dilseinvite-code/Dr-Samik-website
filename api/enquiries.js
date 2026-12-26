@@ -1,3 +1,4 @@
 import * as blob from '@vercel/blob';
 import {createEnquiryHandler} from '../deployment/site-service.mjs';
-export default {fetch:createEnquiryHandler(blob)};
+import {consultationStore} from '../deployment/d1-consultation-store.mjs';
+export default {fetch:createEnquiryHandler(consultationStore(blob))};

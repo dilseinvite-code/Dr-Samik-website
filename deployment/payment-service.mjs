@@ -80,7 +80,7 @@ async function cancelOrder(store,auth,cfg,client,row,now){
 export function createPaymentHandler(store,env=process.env,clientFactory=c=>new Razorpay({key_id:c.key,key_secret:c.secret}),clock=()=>Date.now()){
  return async request=>{
   const cfg=config(env),auth=blobAuthOptions(env,request),path=new URL(request.url).searchParams.get('op')||'status';
-  if(request.method==='GET'&&path==='config'){if(env.RAZORPAY_ENABLED==='true'&&(!cfg||!auth||!configured(env)))return response({error:'Booking configuration unavailable.'},503);return response({enabled:Boolean(cfg&&auth&&configured(env)),fees:FEES,currency:CURRENCY,...(cfg?{mode:cfg.mode}:{})});}
+  if(request.method==='GET'&&path==='config'){if(env.RAZORPAY_ENABLED==='true'&&(!cfg||!auth||!configured(env)))return response({error:'Booking configuration unavailable.'},503);let storage; if(cfg&&auth&&configured(env)&&store.ready){try{storage=await store.ready(auth)}catch{console.error('Payment database unavailable');return response({error:'Booking storage unavailable.'},503)}}return response({enabled:Boolean(cfg&&auth&&configured(env)),fees:FEES,currency:CURRENCY,...(cfg?{mode:cfg.mode}:{}),...(storage?{storage}:{})});}
   if(!cfg||!auth||!configured(env))return response({error:'Online payment is not available yet. Please contact the clinic.'},503);
   if(request.method!=='POST')return response({error:'Method not allowed.'},405);
   let stage='validation';
