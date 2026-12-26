@@ -365,6 +365,15 @@ console.log('Passed Vercel build, fail-closed admin session, forged credentials,
 // Authentic practice film and the editorial gallery ship together with their poster fallbacks.
 const motionCode=await readFile('site/practice-motion.js','utf8');
 assert.match(html,/<video id="heroFilm" muted loop playsinline preload="none"/);
+assert.match(html,/<video id="heroFilmReconstructive" muted loop playsinline preload="none"[^>]*data-src="assets\/practice-surgeon\.mp4"/);
+assert.match(html,/class="hero-image chosen" data-photo="3"/);
+assert.match(app,/feature:3,interval:10/);
+const heroOrderCode=app.slice(app.indexOf('const heroOrder='),app.indexOf('const journeyStages='));
+assert.equal(runInNewContext(heroOrderCode+'heroOrder.join(",")'), '3,0,1,2');
+assert.equal(runInNewContext(heroOrderCode+'[adjacentHero(3,1),adjacentHero(2,1),adjacentHero(3,-1),heroPosition(3)+1].join(",")'), '0,3,2,1');
+assert.deepEqual([...html.matchAll(/class="index-row(?: chosen)?" data-feature="(\d)"/g)].map(m=>m[1]),['3','0','1','2']);
+assert.match(motionCode,/querySelectorAll\('\.hero-image video\[data-src\]'\)/);
+
 assert.ok(html.indexOf('id="practice"') > html.indexOf('id="procedures"'));
 assert.ok(html.indexOf('id="practice"') < html.indexOf('id="journey"'));
 assert.match(html,/data-practice-film="team"/);

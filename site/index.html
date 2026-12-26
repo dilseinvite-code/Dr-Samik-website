@@ -33,20 +33,20 @@
 <noscript><div class="content-width" style="padding:18px">Please enable JavaScript to explore procedures and request a consultation. Call <a href="tel:+919877858039">+91 98778 58039</a> to contact the clinic.</div></noscript>
 <main id="homeView">
   <section id="home" class="hero cinematic-hero" aria-label="Welcome">
-    <div class="hero-main">
+    <div class="hero-main" data-active-hero="3">
       
       <div class="hero-portrait" id="heroPortrait" aria-hidden="true">
-        <div class="hero-image chosen" data-photo="0" style="--photo:url('assets/practice-team.webp')"><video id="heroFilm" muted loop playsinline preload="none" poster="assets/practice-team.webp" data-src="assets/practice-team.mp4" tabindex="-1" aria-hidden="true"></video></div>
+        <div class="hero-image" data-photo="0" style="--photo:url('assets/practice-team.webp')"><video id="heroFilm" muted loop playsinline preload="none" poster="assets/practice-team.webp" data-src="assets/practice-team.mp4" tabindex="-1" aria-hidden="true"></video></div>
         <div class="hero-image" data-photo="1" style="--photo:url('assets/practice-surgeon.webp')"><video id="heroFilmBody" muted loop playsinline preload="none" poster="assets/practice-surgeon.webp" data-src="assets/practice-surgeon.mp4" tabindex="-1" aria-hidden="true"></video></div>
-        <div class="hero-image" data-photo="2" style="--photo:url('assets/practice-theatre-detail.webp')"></div>
-        <div class="hero-image" data-photo="3" style="--photo:url('assets/practice-formal.webp')"></div>
+        <div class="hero-image" data-photo="2" style="--photo:url('assets/practice-theatre-detail.webp')"><video id="heroFilmReconstructive" muted loop playsinline preload="none" poster="assets/practice-theatre-detail.webp" data-src="assets/practice-surgeon.mp4" tabindex="-1" aria-hidden="true"></video></div>
+        <div class="hero-image chosen" data-photo="3" style="--photo:url('assets/practice-formal.webp')"></div>
       </div>
       <div class="hero-copy">
-        <span class="eyebrow" id="heroSpecialty">FACE / PLASTIC &amp; AESTHETIC SURGERY</span>
-        <h1 id="heroTitle"><span>The precision</span><em>behind</em><span class="wine">every procedure.</span></h1>
+        <span class="eyebrow" id="heroSpecialty">HAIR &amp; SKIN / PLASTIC &amp; AESTHETIC SURGERY</span>
+        <h1 id="heroTitle"><span>Personalised</span><em>care for</em><span class="wine">hair &amp; skin.</span></h1>
         <span class="small-line" aria-hidden="true"></span>
-        <p id="heroCopy">Plastic, aesthetic and reconstructive surgery, with an individual approach to every patient.</p>
-        <div class="cinema-actions"><button class="button primary" data-book>Book consultation</button><a class="cinema-explore" id="heroSpecialtyLink" href="/procedures/rhinoplasty"><span aria-hidden="true">↗</span><span id="heroSpecialtyAction">Explore facial procedures</span></a></div>
+        <p id="heroCopy">Explore options for hair restoration and skin concerns with your surgeon.</p>
+        <div class="cinema-actions"><button class="button primary" data-book>Book consultation</button><a class="cinema-explore" id="heroSpecialtyLink" href="/procedures/hair-transplant"><span aria-hidden="true">↗</span><span id="heroSpecialtyAction">Explore hair restoration</span></a></div>
       </div>
       <a class="cinema-profile" href="#about"><img src="assets/practice-portrait.webp" id="cinemaPortrait" alt="Dr. Samik Sharma in blue surgical scrubs"><span><small>MEET YOUR SURGEON</small><strong>Dr. Samik Sharma</strong><span>Plastic &amp; aesthetic surgery</span></span><span class="cinema-arrow" aria-hidden="true">↗</span></a>
       <div class="hero-feature-tag"><button class="hero-prev" id="heroPrev" aria-label="Previous hero slide">‹</button><span id="featureNumber">01</span><span> / 04</span><div class="feature-track"><i id="featureProgress"></i></div><button id="pauseCarousel" aria-label="Pause slideshow" title="Pause slideshow">Ⅱ</button><button class="hero-next" id="heroNext" aria-label="Next hero slide">›</button></div>
@@ -55,20 +55,20 @@
       <p class="eyebrow">EXPLORE BY SPECIALTY</p>
       <h2>Explore<br><em>procedures.</em></h2>
       <div class="index-list" role="group" aria-label="Featured specialties">
-        <button class="index-row chosen" data-feature="0" style="--specialty-image:url(assets/clinical-eyelid-surgery.webp)" aria-pressed="true"><span>Face</span><small>01</small></button>
-        <button class="index-row" data-feature="1" style="--specialty-image:url(assets/clinical-abdominoplasty.webp)" aria-pressed="false"><span>Body</span><small>02</small></button>
-        <button class="index-row" data-feature="2" style="--specialty-image:url(assets/clinical-microsurgery.webp)" aria-pressed="false"><span>Reconstructive</span><small>03</small></button>
-        <button class="index-row" data-feature="3" style="--specialty-image:url(assets/catalogue-prp-therapy.webp)" aria-pressed="false"><span>Hair &amp; skin</span><small>04</small></button>
+        <button class="index-row chosen" data-feature="3" style="--specialty-image:url(assets/catalogue-prp-therapy.webp)" aria-pressed="true"><span>Hair &amp; skin</span><small>01</small></button>
+        <button class="index-row" data-feature="0" style="--specialty-image:url(assets/clinical-eyelid-surgery.webp)" aria-pressed="false"><span>Face</span><small>02</small></button>
+        <button class="index-row" data-feature="1" style="--specialty-image:url(assets/clinical-abdominoplasty.webp)" aria-pressed="false"><span>Body</span><small>03</small></button>
+        <button class="index-row" data-feature="2" style="--specialty-image:url(assets/clinical-microsurgery.webp)" aria-pressed="false"><span>Reconstructive</span><small>04</small></button>
       </div>
       <div class="index-feature" aria-live="polite">
-      <a href="/procedures/rhinoplasty" class="hero-inset" hidden id="insetLink" aria-label="Explore featured procedure">
-        <img id="insetPhoto" src="assets/clinical-rhinoplasty.webp" alt="Illustrative nasal profile examination for rhinoplasty">
-        <div class="inset-label"><small>FEATURED PROCEDURE</small><strong id="insetTitle">Rhinoplasty</strong></div>
+      <a href="/procedures/hair-transplant" class="hero-inset" hidden id="insetLink" aria-label="Explore featured procedure">
+        <img id="insetPhoto" src="assets/clinical-fue.webp" alt="Illustrative scalp and hairline assessment">
+        <div class="inset-label"><small>FEATURED PROCEDURE</small><strong id="insetTitle">Hair transplant</strong></div>
       </a>
 
-        <span id="heroEyebrow" class="eyebrow">FEATURED / FACE</span>
-        <h3 id="featureTitle">Rhinoplasty</h3>
-        <a id="featureLink" href="/procedures/rhinoplasty" class="text-link">Explore treatment</a>
+        <span id="heroEyebrow" class="eyebrow">FEATURED / HAIR &amp; SKIN</span>
+        <h3 id="featureTitle">Hair transplant</h3>
+        <a id="featureLink" href="/procedures/hair-transplant" class="text-link">Explore treatment</a>
       </div>
     </aside>
   </section>

@@ -2,7 +2,7 @@
 /* Authentic footage is a progressive enhancement. The poster remains visible
    on limited-bandwidth devices, with reduced motion, or when playback fails. */
 (() => {
- const films=[document.getElementById('heroFilm'),document.getElementById('heroFilmBody')].filter(Boolean);
+ const films=Array.from(document.querySelectorAll('.hero-image video[data-src]'));
  const home=document.getElementById('homeView');
  const player=document.getElementById('practiceFilmPlayer');
  const modal=document.getElementById('practiceFilmDialog');
