@@ -251,7 +251,7 @@ function renderDetail(p,animate=true){
  applyProfile();
  syncNavigationHeight();
  $('#detailView [data-jump-media]').onclick=()=>$('#treatmentMedia').scrollIntoView({block:'start',behavior:motionAllowed()?'smooth':'instant'});
- document.title=p.title+' | Dr. Samik Sharma, Mohali';
+ document.title=p.title+' in Mohali | Dr. Samik Sharma';
  document.dispatchEvent(new Event('practice-detail-ready'));
  if(siteReady&&routeView==='detail')initializeReveals();
 }

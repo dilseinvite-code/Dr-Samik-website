@@ -111,7 +111,30 @@ assert.equal((await post(enquiries,'/api/enquiries',{...callback,phone:'+1 202 5
 assert.equal((await enquiries(request('/api/enquiries'))).status,401);
 const detailHtml=await readFile('vercel-public/procedures/rhinoplasty.html','utf8');
 assert.ok(detailHtml.includes('<h1>Rhinoplasty</h1>')&&detailHtml.includes('rel="canonical"')&&detailHtml.includes('og:title'));
-assert.equal((await readFile('vercel-public/sitemap.xml','utf8')).split('<loc>').length,40);
+// Verify every crawlable URL matches the canonical, metadata and structured data.
+const sitemapXml=await readFile('vercel-public/sitemap.xml','utf8');
+const seoUrls=[...sitemapXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
+assert.equal(seoUrls.length,39);
+const canonicalOrigin=new URL(seoUrls[0]).origin;
+const expectedRobots=process.env.PUBLIC_INDEXING_ENABLED==='true'?'index,follow':'noindex,nofollow';
+const seoTitles=new Set(),seoDescriptions=new Set();
+for(const url of seoUrls){
+ const pathname=new URL(url).pathname,filename=pathname==='/'?'index.html':pathname.slice(1)+'.html';
+ const page=await readFile('vercel-public/'+filename,'utf8');
+ assert.ok(page.includes('<link rel="canonical" href="'+url+'">'));
+ assert.ok(page.includes('content="'+expectedRobots+'" data-public-robots="'+expectedRobots+'"'));
+ assert.ok(page.includes('<meta property="og:url" content="'+url+'">'));
+ const title=page.match(/<title>([^<]+)<\/title>/)[1],description=page.match(/<meta name="description" content="([^"]+)"/)[1];
+ assert.ok(!seoTitles.has(title)&&!seoDescriptions.has(description));
+ seoTitles.add(title);seoDescriptions.add(description);
+ const graph=JSON.parse(page.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1])['@graph'];
+ assert.ok(graph.some(n=>n['@type']==='Physician'&&n.url===canonicalOrigin+'/'));
+ assert.ok(graph.some(n=>n['@type']==='WebPage'&&n.url===url));
+ if(pathname!=='/')assert.ok(graph.some(n=>n['@type']==='BreadcrumbList'&&n.itemListElement[1].item===url));
+}
+assert.ok((await readFile('vercel-public/robots.txt','utf8')).includes('Sitemap: '+canonicalOrigin+'/sitemap.xml'));
+console.log('Passed all 39 canonical URLs, unique metadata, robots policy, and structured data.');
+
 for(const id of ['bookingConsent','bookingAge','bookingConcern','bookingDate'])assert.ok(html.includes(id)&&detailHtml.includes(id));
 // The floating public chat is independent of the booking form and survives static detail builds.
 for(const page of [html,detailHtml]){
