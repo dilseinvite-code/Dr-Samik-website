@@ -9,6 +9,10 @@ const js=await readFile('site/app.js','utf8');
 const raw=js.match(/const procedures=(\[[\s\S]*?\]);\n\nconst BASE=/)?.[1];
 if(!raw)throw Error('Could not find procedure data');
 const procedures=runInNewContext('('+raw+')',Object.create(null),{timeout:1000});
+const seoContext=Object.create(null);
+runInNewContext(await readFile('site/seo-guides.js','utf8'),seoContext,{timeout:1000});
+const seo=seoContext.practiceSEO;
+if(Object.keys(seo.entries).length!==procedures.length||procedures.some(p=>!seo.entries[p.id]||seo.entries[p.id][4].some(id=>!procedures.some(x=>x.id===id))))throw Error('Incomplete SEO consultation catalogue');
 const illustrations=JSON.parse(js.match(/const CATALOGUE_ILLUSTRATIONS=Object\.freeze\((\{[^\n]+\})\);/)[1]);
 for(const p of procedures)await access(target+'/assets/'+illustrations[p.id]);
 
@@ -24,7 +28,7 @@ const doctorId=origin+'/#physician',siteId=origin+'/#website';
 const physician={"@type":"Physician","@id":doctorId,"name":"Dr. Samik Sharma","url":origin+"/","image":origin+"/assets/doctor.webp","medicalSpecialty":"https://schema.org/PlasticSurgery","description":"Senior Consultant – Plastic & Aesthetic Surgery at Shalby Hospital, Mohali.","telephone":"+91 98778 58039","address":{"@type":"PostalAddress","streetAddress":"Shalby Hospital, Phase 9, Sector 63, S.A.S. Nagar","addressLocality":"Mohali","addressRegion":"Punjab","addressCountry":"IN"},"sameAs":["https://www.shalby.org/doctors/dr-samik-sharma/","https://www.instagram.com/plasticsurgery_forall/"]};
 const website={"@type":"WebSite","@id":siteId,"url":origin+"/","name":"Dr. Samik Sharma – Plastic & Aesthetic Surgery","inLanguage":"en-IN","publisher":{"@id":doctorId}};
 const jsonLd=nodes=>'<script type="application/ld+json">'+JSON.stringify({"@context":"https://schema.org","@graph":[physician,website,...nodes]}).replace(/</g,'\\u003c')+'</script>';
-const homepageSchema=jsonLd([{"@type":"WebPage","@id":origin+"/#webpage","url":origin+"/","name":"Dr. Samik Sharma | Plastic & Aesthetic Surgeon in Mohali","isPartOf":{"@id":siteId},"about":{"@id":doctorId},"inLanguage":"en-IN"}]);
+const homepageSchema=jsonLd([{"@type":"WebPage","@id":origin+"/#webpage","url":origin+"/","name":"Plastic & Cosmetic Surgeon in Mohali | Dr. Samik Sharma","isPartOf":{"@id":siteId},"about":{"@id":doctorId},"inLanguage":"en-IN"}]);
 html=html.replace('</head>',homepageSchema+'\n</head>');
 const links='<nav class="seo-procedure-links content-width" aria-label="All procedures">'+procedures.map(p=>'<a href="/procedures/'+esc(p.id)+'">'+esc(p.title)+'</a>').join(' · ')+'</nav>';
 // Links are visible in a compact footer catalogue and available to crawlers without JS.
@@ -33,8 +37,8 @@ await writeFile(`${target}/index.html`,html);
 for(const p of procedures){
  if(!/^[a-z-]+$/.test(p.id))throw Error('Invalid procedure slug');
  const url=origin+'/procedures/'+p.id;
- const pageTitle=p.title+' in Mohali | Dr. Samik Sharma';
- const description=p.description+' Consult Dr. Samik Sharma at Shalby Hospital, Mohali, near Chandigarh.';
+ const pageTitle=seo.pageTitle(p);
+ const description=seo.description(p);
  const title=esc(pageTitle),desc=esc(description);
  const detailSchema=jsonLd([{"@type":"WebPage","@id":url+'#webpage',"url":url,"name":pageTitle,"description":description,"isPartOf":{"@id":siteId},"about":{"@id":doctorId},"breadcrumb":{"@id":url+'#breadcrumb'},"inLanguage":"en-IN"},{"@type":"BreadcrumbList","@id":url+'#breadcrumb',"itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":origin+'/'},{"@type":"ListItem","position":2,"name":p.title,"item":url}]}]);
  const hero='<section class="detail-hero"><div class="copy"><div class="breadcrumb"><a href="/#procedures">Procedures</a> / '+esc(p.group)+' / '+esc(p.title)+'</div><span class="eyebrow">INDIVIDUALISED SURGICAL CARE</span><h1>'+esc(p.title)+'</h1><h2>'+esc(p.subtitle)+'</h2><p class="body-copy">'+esc(p.description)+'</p><button class="button primary" data-book>Discuss your options</button><p class="source">Consultation with Dr. Samik Sharma · Mohali</p></div><aside class="procedure-doctor-card" aria-label="Your surgeon"><img src="/assets/practice-portrait.webp" alt="Dr. Samik Sharma"><div class="procedure-doctor-copy"><span class="eyebrow">YOUR SURGEON</span><h3>Dr. Samik<br>Sharma</h3><p>Senior Consultant — Plastic &amp; Aesthetic Surgery</p><small>Shalby Hospital, Mohali</small></div></aside></section>';
@@ -49,7 +53,7 @@ for(const p of procedures){
  .replace(/(<meta property="og:image" content=")[^"]*"/,'$1'+origin+'/assets/doctor.webp'+'"')
  .replace(/(<link rel="canonical" href=")[^"]*"/,'$1'+url+'"')
  .replace('<main id="homeView">','<main id="homeView" hidden>')
- .replace('<main id="detailView" hidden></main>','<main id="detailView">'+hero+'</main>');
+ .replace('<main id="detailView" hidden></main>','<main id="detailView">'+hero+seo.guide(p,procedures)+'</main>');
  // Both clean /procedures/slug and optional trailing slash route to the same static file.
  await mkdir(`${target}/procedures`,{recursive:true});
  await writeFile(`${target}/procedures/${p.id}.html`,doc);
