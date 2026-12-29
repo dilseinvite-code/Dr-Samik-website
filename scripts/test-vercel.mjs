@@ -130,7 +130,14 @@ for(const url of seoUrls){
  const graph=JSON.parse(page.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1])['@graph'];
  assert.ok(graph.some(n=>n['@type']==='Physician'&&n.url===canonicalOrigin+'/'));
  assert.ok(graph.some(n=>n['@type']==='WebPage'&&n.url===url));
- if(pathname!=='/')assert.ok(graph.some(n=>n['@type']==='BreadcrumbList'&&n.itemListElement[1].item===url));
+ if(pathname!=='/'){
+  assert.ok(graph.some(n=>n['@type']==='BreadcrumbList'&&n.itemListElement[1].item===url));
+  const visibleDetail=page.split('<main id="detailView">')[1].split('</main>')[0];
+  assert.ok(visibleDetail.includes('consultation-guide-title')&&visibleDetail.includes('Questions to discuss with your surgeon')&&visibleDetail.includes('Cost and consultation'));
+  assert.equal((visibleDetail.match(/<li>/g)||[]).length,3);
+  const related=[...visibleDetail.matchAll(/href="(\/procedures\/[a-z-]+)"/g)].map(m=>m[1]);
+  assert.ok(related.length>=2&&related.every(path=>path!==pathname&&seoUrls.includes(canonicalOrigin+path)));
+ }
 }
 assert.ok((await readFile('vercel-public/robots.txt','utf8')).includes('Sitemap: '+canonicalOrigin+'/sitemap.xml'));
 console.log('Passed all 39 canonical URLs, unique metadata, robots policy, and structured data.');
